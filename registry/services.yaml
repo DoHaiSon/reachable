@@ -424,5 +424,6 @@ capabilities:
   - id: vneid_login
     service: vneid
     steps:
-      - {id: auth, type: https, hosts: [sso.dancuquocgia.gov.vn]}
+      - {id: web, type: https, hosts: [vneid.gov.vn], context: true}
+      - {id: auth, type: https, plane: auth, hosts: [sso.dancuquocgia.gov.vn]}
     formula: auth

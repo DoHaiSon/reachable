@@ -34,13 +34,15 @@ CATEGORY_IDS = [
 PLANES = ("web", "auth", "api", "data", "realtime")
 ROLES = ("primary", "cdn", "api")
 DEFAULT_ROLE = {"web": "primary", "auth": "primary", "realtime": "primary", "api": "api", "data": "cdn"}
-STEP_TYPES = ("https", "ws")
-FORMULA_WORDS = ("AND", "OR", "NOT")
+PROBE_STEP_TYPES = ("https", "ws")
+STEP_TYPES = PROBE_STEP_TYPES + ("manual_unknown",)
+NEEDS = ("all", "any")
+FORMULA_WORDS = ("AND", "OR")
 
 SERVICE_KEYS = {"id", "name", "category", "owner", "popularity_rank", "homepage", "geo_restricted", "hosts"}
 HOST_KEYS = {"host", "plane", "role", "sample_ok", "path", "note"}
 CAPABILITY_KEYS = {"id", "service", "steps", "formula"}
-STEP_KEYS = {"id", "type", "hosts"}
+STEP_KEYS = {"id", "type", "hosts", "need", "context", "plane"}
 
 ID_RE = re.compile(r"^[a-z0-9]+(?:[-_][a-z0-9]+)*$")
 HOST_RE = re.compile(r"^(?=.{1,253}$)(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z][a-z0-9-]{0,61}[a-z0-9]$")
@@ -156,14 +158,14 @@ def _build_hosts(service, problems, seen_hosts):
 
 
 def _check_formula(formula, step_ids, where, problems):
-    """Check that a formula only uses step ids, AND, OR, NOT and brackets.
+    """Check that a formula only uses deciding step ids, AND, OR and brackets.
 
     Parameters
     ----------
     formula
         Formula text read from the source.
     step_ids
-        Ids of the capability's steps.
+        Ids of the capability's deciding steps (context steps left out).
     where
         Label for the messages.
     problems
@@ -182,7 +184,7 @@ def _check_formula(formula, step_ids, where, problems):
             if depth < 0:
                 break
         elif token not in FORMULA_WORDS and token not in step_ids:
-            problems.append(f"{where}: formula uses unknown step '{token}'")
+            problems.append(f"{where}: formula uses unknown or context step '{token}'")
     if depth != 0:
         problems.append(f"{where}: formula brackets do not match")
 
@@ -228,6 +230,7 @@ def _build_capabilities(source, services, host_rows, problems):
             problems.append(f"{where}: needs at least one step")
             steps = []
         step_ids = []
+        deciding = []
         built_steps = []
         for step in steps:
             if not isinstance(step, dict):
@@ -240,17 +243,37 @@ def _build_capabilities(source, services, host_rows, problems):
             elif stid in step_ids:
                 problems.append(f"{where}: duplicate step id '{stid}'")
             step_ids.append(stid)
-            if step.get("type") not in STEP_TYPES:
+            stype = step.get("type")
+            if stype not in STEP_TYPES:
                 problems.append(f"{where} step {stid}: type must be one of {', '.join(STEP_TYPES)}")
-            hosts = step.get("hosts")
-            if not isinstance(hosts, list) or not hosts:
+            hosts = step.get("hosts", [])
+            if stype in PROBE_STEP_TYPES and (not isinstance(hosts, list) or not hosts):
                 problems.append(f"{where} step {stid}: needs at least one host")
+            if not isinstance(hosts, list):
                 hosts = []
             for host in hosts:
                 if owner_of_host.get(host) != sid:
                     problems.append(f"{where} step {stid}: host '{host}' is not a host of service {sid}")
-            built_steps.append({"id": stid, "type": step.get("type"), "hosts": list(hosts)})
-        _check_formula(cap.get("formula"), step_ids, where, problems)
+            built = {"id": stid, "type": stype, "hosts": list(hosts)}
+            if "need" in step:
+                if step["need"] not in NEEDS:
+                    problems.append(f"{where} step {stid}: need must be all or any")
+                built["need"] = step["need"]
+            if "plane" in step:
+                if step["plane"] not in PLANES:
+                    problems.append(f"{where} step {stid}: plane must be one of {', '.join(PLANES)}")
+                built["plane"] = step["plane"]
+            context = step.get("context", False)
+            if not isinstance(context, bool):
+                problems.append(f"{where} step {stid}: context must be true or false")
+            if context is True:
+                built["context"] = True
+            else:
+                deciding.append(stid)
+            built_steps.append(built)
+        if not deciding:
+            problems.append(f"{where}: needs a step that is not context")
+        _check_formula(cap.get("formula"), deciding, where, problems)
         out.append({"id": cid, "service": sid, "steps": built_steps, "formula": cap.get("formula")})
     return out
 
