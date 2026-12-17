@@ -41,7 +41,13 @@ jobs:
           N=8 node run-playwright.mjs
           sleep 2
           cat server.log
-          node summarize.mjs | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: Lab network down
+        if: always()
+        run: sudo bash spikes/harness/setup-net.sh down
+      - name: Summary
+        if: always()
+        working-directory: spikes/harness
+        run: node summarize.mjs | tee -a "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@v4
         if: always()
         with:
