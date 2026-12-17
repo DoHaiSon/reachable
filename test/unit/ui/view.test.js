@@ -1,0 +1,113 @@
+import { describe, expect, it } from "vitest";
+import {
+  VERDICT_LOOK, applyEvent, band, cardLabel, createResults, isHost, joinNames, monogram, parseHosts,
+  servicesOf, sortPlanes, summarize, summaryKey,
+} from "../../../src/ui/view.js";
+import { sampleRegistry } from "../../../src/ui/sample-registry.js";
+
+const state = (id, k, n, label, done = true) => ({ id, n, k, lo: 0.1, hi: 0.9, label, done });
+
+describe("results model", () => {
+  it("folds engine events in and counts each service once", () => {
+    const results = createResults(["games", "dev"], 3);
+    expect(applyEvent(results, { type: "category", state: state("games", 0, 0, "insufficient", false) })).toEqual({ kind: "category", id: "games" });
+    expect(applyEvent(results, { type: "category", state: state("nope", 0, 0, "insufficient") })).toBeNull();
+    const verdict = { verdict: "blocked", reason: "all_fail", excluded: false, confidence: "high" };
+    applyEvent(results, { type: "service", service: "steam", category: "games", planes: [], verdict });
+    applyEvent(results, { type: "service", service: "steam", category: "games", planes: [], verdict });
+    applyEvent(results, { type: "service", service: "custom:a.example.com", category: "custom", planes: [], verdict });
+    expect(results.checked).toBe(2);
+    expect(results.custom).toEqual(["custom:a.example.com"]);
+    expect(applyEvent(results, { type: "end", stopped: true })).toEqual({ kind: "end" });
+    expect(results.ended && results.stopped).toBe(true);
+    expect(applyEvent(results, { type: "other" })).toBeNull();
+  });
+
+  it("labels a card waiting, checking or by its state", () => {
+    expect(cardLabel(null)).toBe("waiting");
+    expect(cardLabel(state("x", 0, 0, "insufficient", false))).toBe("waiting");
+    expect(cardLabel(state("x", 1, 2, "insufficient", false))).toBe("checking");
+    expect(cardLabel(state("x", 4, 4, "mostly_blocked", false))).toBe("mostly_blocked");
+    expect(cardLabel(state("x", 2, 4, "mixed", true))).toBe("mixed");
+  });
+
+  it("sums up blocked, open, mixed and unclear categories", () => {
+    const results = createResults(["games", "social", "dev", "ai", "news"], 10);
+    applyEvent(results, { type: "category", state: state("games", 4, 4, "mostly_blocked") });
+    applyEvent(results, { type: "category", state: state("social", 3, 4, "mostly_blocked") });
+    applyEvent(results, { type: "category", state: state("dev", 0, 4, "mostly_open") });
+    applyEvent(results, { type: "category", state: state("ai", 2, 4, "mixed") });
+    const summary = summarize(results);
+    expect(summary).toMatchObject({ phase: "running", blocked: ["games", "social"], open: ["dev"], mixed: ["ai"], unclear: ["news"] });
+    expect(summaryKey(summary)).toBe("summary.blocks_lets");
+    expect(summaryKey({ ...summary, open: [] })).toBe("summary.blocks");
+    expect(summaryKey({ ...summary, blocked: [] })).toBe("summary.lets");
+    expect(summaryKey({ ...summary, blocked: [], open: [] })).toBe("summary.mixed");
+    expect(summaryKey({ blocked: [], open: [], mixed: [], unclear: ["x"] })).toBe("summary.unclear");
+    applyEvent(results, { type: "end", stopped: false });
+    expect(summarize(results).phase).toBe("done");
+  });
+
+  it("joins names with the language's own word for and, capped with N more", () => {
+    const more = (n) => `${n} more`;
+    expect(joinNames(["Games"], "en", more)).toBe("Games");
+    expect(joinNames(["Games", "Social"], "en", more)).toBe("Games and Social");
+    expect(joinNames(["A", "B", "C"], "en", more)).toBe("A, B, and C");
+    expect(joinNames(["A", "B", "C", "D", "E"], "en", more)).toBe("A, B, and 3 more");
+    expect(joinNames(["A", "B"], "vi", more)).toBe("A và B");
+  });
+
+  it("places the interval band in whole percent", () => {
+    expect(band(null)).toEqual({ lo: 0, hi: 100, mark: null });
+    expect(band({ n: 0, k: 0, lo: 0, hi: 1 })).toEqual({ lo: 0, hi: 100, mark: null });
+    expect(band({ n: 4, k: 3, lo: 0.412, hi: 0.957 })).toEqual({ lo: 41, hi: 96, mark: 75 });
+  });
+
+  it("gives each verdict and the untested state a look", () => {
+    for (const v of ["ok", "partial", "blocked", "provider_rejects", "likely_ok", "unknown", "untested"]) {
+      expect(VERDICT_LOOK[v].icon).toBeTruthy();
+      expect(VERDICT_LOOK[v].tone).toBeTruthy();
+    }
+  });
+});
+
+describe("tiles", () => {
+  it("makes a stable monogram from the first letter", () => {
+    expect(monogram("GitHub", "github")).toEqual(monogram("GitHub", "github"));
+    expect(monogram("arXiv", "arxiv").letter).toBe("A");
+    expect(monogram("Ổ đĩa", "x").letter).toBe("Ổ");
+    expect(monogram("  ", "x").letter).toBe("?");
+    const hue = monogram("X", "x").hue;
+    expect(hue).toBeGreaterThanOrEqual(0);
+    expect(hue).toBeLessThan(360);
+  });
+
+  it("lists a category's services by popularity", () => {
+    const list = servicesOf(sampleRegistry(), "games").map((s) => s.popularity_rank);
+    expect(list).toEqual([...list].sort((a, b) => a - b));
+  });
+
+  it("orders planes web, auth, api, data, realtime", () => {
+    expect(sortPlanes([{ plane: "realtime" }, { plane: "web" }, { plane: "auth" }]).map((p) => p.plane)).toEqual(["web", "auth", "realtime"]);
+  });
+});
+
+describe("custom hosts", () => {
+  it("accepts host names, IPv4 and https addresses", () => {
+    expect(parseHosts("relay.example.com, https://Other.Example.org/path?q=1 10.0.0.1\nrelay.example.com"))
+      .toEqual({ hosts: ["relay.example.com", "other.example.org", "10.0.0.1"], invalid: [] });
+    expect(parseHosts("bücher.de").hosts).toEqual(["xn--bcher-kva.de"]);
+    expect(parseHosts("").hosts).toEqual([]);
+  });
+
+  it("rejects what is not a host name, and more than ten", () => {
+    expect(parseHosts("localhost bad_name.com host:8041 -a.com 300.1.1.1 a..b").invalid)
+      .toEqual(["localhost", "bad_name.com", "host:8041", "-a.com", "300.1.1.1", "a..b"]);
+    const many = Array.from({ length: 12 }, (_, i) => `h${i}.example.com`).join(" ");
+    const parsed = parseHosts(many);
+    expect(parsed.hosts).toHaveLength(10);
+    expect(parsed.invalid).toHaveLength(2);
+    expect(isHost("a.b.example.com")).toBe(true);
+    expect(isHost("example.123")).toBe(false);
+  });
+});

@@ -59,18 +59,24 @@ export async function fillSection(section, loader) {
 }
 
 /**
- * Placeholder loader for the service list until the registry exists.
+ * Loader of the results section: wires the start controls and the results
+ * to the fake engine (src/ui/fake-engine.js) until the real engine is ready.
+ * ``?fake-speed=0.1`` in the address makes the fake run faster (tests).
  *
  * Parameters
  * ----------
  * section
  *     The section element to draw into.
+ *
+ * Returns
+ * -------
+ * The app controller.
  */
 async function loadServices(section) {
-  const line = section.ownerDocument.createElement("p");
-  line.className = "page-lead";
-  bind(line, "check.soon");
-  section.replaceChildren(line);
+  const [{ mountApp }, { createFakeEngine }] = await Promise.all([import("./ui/app.js"), import("./ui/fake-engine.js")]);
+  const speed = Number(new URLSearchParams(globalThis.location?.search || "").get("fake-speed"));
+  const engine = createFakeEngine({ speed: Number.isFinite(speed) && speed > 0 ? speed : 1 });
+  return mountApp(section.ownerDocument, section, { engine });
 }
 
 /** Loader of each section, by its ``data-section`` name. */
