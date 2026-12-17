@@ -6,13 +6,14 @@ const BASE = "/reachable/";
 
 // Content Security Policy (plan section 14). Only the built pages get it, so the
 // dev server's own live-reload socket keeps working. connect-src stays open to
-// any https and wss host because the probes reach hundreds of services.
+// any https and wss host because the probes reach hundreds of services, and to
+// the page's own origin for the registry.
 export const CSP = [
   "default-src 'self'",
   "script-src 'self' https://www.googletagmanager.com",
   "style-src 'self'",
   "img-src 'self' data: https://*.google-analytics.com https://*.googletagmanager.com",
-  "connect-src https: wss:",
+  "connect-src 'self' https: wss:",
   "object-src 'none'",
   "base-uri 'none'",
   "form-action 'none'",

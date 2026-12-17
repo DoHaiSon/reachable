@@ -117,7 +117,7 @@ describe("pages", () => {
   it("the CSP allows the Google tag and nothing else third-party for scripts", async () => {
     const { CSP } = await import("../../vite.config.js");
     expect(CSP).toContain("script-src 'self' https://www.googletagmanager.com;");
-    expect(CSP).toContain("connect-src https: wss:");
+    expect(CSP).toContain("connect-src 'self' https: wss:");
     expect(CSP).toContain("img-src 'self' data: https://*.google-analytics.com https://*.googletagmanager.com");
     expect(CSP).not.toContain("unsafe-inline");
   });
