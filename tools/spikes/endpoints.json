@@ -71,7 +71,8 @@
  {
   "id": "ai-anthropic-models",
   "group": "s3",
-  "url": "https://api.anthropic.com/v1/models"
+  "url": "https://api.anthropic.com/v1/models",
+  "browser": false
  },
  {
   "id": "ai-anthropic-browser",
@@ -79,7 +80,8 @@
   "url": "https://api.anthropic.com/v1/models",
   "headers": {
    "anthropic-dangerous-direct-browser-access": "true"
-  }
+  },
+  "browser": false
  },
  {
   "id": "fast-home",
