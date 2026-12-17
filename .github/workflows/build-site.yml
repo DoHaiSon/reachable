@@ -1,10 +1,12 @@
 name: Build site
 
-# Tests the site in full and publishes it to GitHub Pages. Runs when the site
-# changes on master and by hand. No schedule.
+# Publishes the site to GitHub Pages. Runs when the site changes on master and
+# by hand. No schedule. A push runs unit tests, a build, the publish check and
+# the deploy, no browsers (Actions quota).
 #
-# Full end to end run: Chromium, Firefox and WebKit at 320 x 568, 390 x 844,
-# 768 x 1024 and 1280 x 800, light and dark.
+# The full end to end run (Chromium, Firefox and WebKit at 320 x 568,
+# 390 x 844, 768 x 1024 and 1280 x 800, light and dark) runs only by hand,
+# with full_e2e, after a big merge.
 #
 # TODO (once registry/ exists): never publish an empty or broken build. Block
 # when the registry has no service, when the build fell back to sample data,
@@ -27,6 +29,11 @@ on:
       - ".github/workflows/build-site.yml"
   workflow_dispatch:
     inputs:
+      full_e2e:
+        description: "Run the full end to end matrix before publishing"
+        type: boolean
+        required: false
+        default: true
       allow_shrink:
         description: "Publish even when the number of services drops by more than 30%"
         type: boolean
@@ -63,8 +70,10 @@ jobs:
       - name: Build
         run: npx vite build
       - name: Install Chromium, Firefox and WebKit for Playwright
+        if: github.event_name == 'workflow_dispatch' && github.event.inputs.full_e2e == 'true'
         run: npx playwright install --with-deps chromium firefox webkit
       - name: Full end to end tests
+        if: github.event_name == 'workflow_dispatch' && github.event.inputs.full_e2e == 'true'
         env:
           CI: "true"
           E2E_FULL: "1"

@@ -59,9 +59,11 @@ export async function fillSection(section, loader) {
 }
 
 /**
- * Loader of the results section: wires the start controls and the results
- * to the fake engine (src/ui/fake-engine.js) until the real engine is ready.
- * ``?fake-speed=0.1`` in the address makes the fake run faster (tests).
+ * Loader of the results section: loads the registry and wires the start
+ * controls and the results to the real engine (src/engine/run.js).
+ * ``?demo`` plays back made up results instead (src/ui/fake-engine.js), and
+ * ``?fake-speed=0.1`` makes that faster. ``?probe-timeout=ms`` fixes the probe
+ * timeout (network simulation tests).
  *
  * Parameters
  * ----------
@@ -73,9 +75,18 @@ export async function fillSection(section, loader) {
  * The app controller.
  */
 async function loadServices(section) {
-  const [{ mountApp }, { createFakeEngine }] = await Promise.all([import("./ui/app.js"), import("./ui/fake-engine.js")]);
-  const speed = Number(new URLSearchParams(globalThis.location?.search || "").get("fake-speed"));
-  const engine = createFakeEngine({ speed: Number.isFinite(speed) && speed > 0 ? speed : 1 });
+  const params = new URLSearchParams(globalThis.location?.search || "");
+  const { mountApp } = await import("./ui/app.js");
+  if (params.has("demo")) {
+    const { createFakeEngine } = await import("./ui/fake-engine.js");
+    const speed = Number(params.get("fake-speed"));
+    const engine = createFakeEngine({ speed: Number.isFinite(speed) && speed > 0 ? speed : 1 });
+    return mountApp(section.ownerDocument, section, { engine, demo: true });
+  }
+  const [{ loadRegistry }, { createEngine }] = await Promise.all([import("./engine/registry.js"), import("./engine/run.js")]);
+  const registry = await loadRegistry();
+  const timeout = Number(params.get("probe-timeout"));
+  const engine = createEngine({ registry, timeoutMs: Number.isFinite(timeout) && timeout >= 100 ? timeout : null });
   return mountApp(section.ownerDocument, section, { engine });
 }
 

@@ -40,7 +40,7 @@ function overflow(page) {
 
 test("home, confirm, then results fill in without sideways scroll", async ({ page }) => {
   const errors = watchErrors(page);
-  await page.goto("?fake-speed=0.05");
+  await page.goto("?demo&fake-speed=0.05");
   const quick = page.locator('[data-run="quick"]');
   await expect(quick).toBeEnabled();
   expect(await overflow(page), "home").toBeLessThanOrEqual(0);

@@ -2,7 +2,7 @@
  * End to end tests of the built site against ``vite preview``.
  *
  * Default (pull requests): a smoke run in Chromium only, at 320 x 568 and
- * 1280 x 800, light and dark. ``E2E_FULL=1`` (Build site on master): Chromium,
+ * 1280 x 800, light and dark. ``E2E_FULL=1`` (Build site run by hand with full_e2e): Chromium,
  * Firefox and WebKit at the four viewports of plan 11.3, light and dark.
  * ``E2E_BROWSERS=chromium,firefox`` picks the browsers for a local run.
  */

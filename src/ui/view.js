@@ -81,6 +81,8 @@ export function applyEvent(results, event) {
   }
   if (event.type === "service") {
     if (!results.services.has(event.service)) results.checked += 1;
+    // Quick runs sample, so the planned total is an estimate.
+    if (results.checked > results.total) results.total = results.checked;
     results.services.set(event.service, { category: event.category, planes: event.planes, verdict: event.verdict });
     if (event.category === "custom" && !results.custom.includes(event.service)) results.custom.push(event.service);
     return { kind: "service", id: event.service, category: event.category };
@@ -88,6 +90,7 @@ export function applyEvent(results, event) {
   if (event.type === "end") {
     results.ended = true;
     results.stopped = Boolean(event.stopped);
+    results.offline = Boolean(event.offline);
     return { kind: "end" };
   }
   return null;
@@ -135,7 +138,7 @@ export function summarize(results) {
     else out.unclear.push(id);
   }
   const phase = results.ended ? (results.stopped ? "stopped" : "done") : "running";
-  return { phase, ...out, checked: results.checked, total: results.total };
+  return { phase, ...out, offline: Boolean(results.offline), checked: results.checked, total: results.total };
 }
 
 /**
@@ -148,9 +151,10 @@ export function summarize(results) {
  *
  * Returns
  * -------
- * The key: summary.blocks_lets, summary.blocks, summary.lets, summary.mixed or summary.unclear.
+ * The key: summary.offline, summary.blocks_lets, summary.blocks, summary.lets, summary.mixed or summary.unclear.
  */
 export function summaryKey(summary) {
+  if (summary.offline) return "summary.offline";
   if (summary.blocked.length && summary.open.length) return "summary.blocks_lets";
   if (summary.blocked.length) return "summary.blocks";
   if (summary.open.length) return "summary.lets";

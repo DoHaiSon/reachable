@@ -111,3 +111,19 @@ describe("custom hosts", () => {
     expect(isHost("example.123")).toBe(false);
   });
 });
+
+describe("offline and sampled totals", () => {
+  it("an offline end says no connection", () => {
+    const results = createResults(["games"], 4);
+    applyEvent(results, { type: "end", stopped: false, offline: true });
+    expect(summaryKey(summarize(results))).toBe("summary.offline");
+  });
+
+  it("raises the total when sampling tests more than planned", () => {
+    const results = createResults(["games"], 1);
+    const verdict = { verdict: "ok", reason: "reachable", excluded: false, confidence: "high" };
+    applyEvent(results, { type: "service", service: "a", category: "games", planes: [], verdict });
+    applyEvent(results, { type: "service", service: "b", category: "games", planes: [], verdict });
+    expect(results).toMatchObject({ checked: 2, total: 2 });
+  });
+});

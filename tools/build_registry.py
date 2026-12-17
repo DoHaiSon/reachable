@@ -42,7 +42,7 @@ FORMULA_WORDS = ("AND", "OR")
 SERVICE_KEYS = {"id", "name", "category", "owner", "popularity_rank", "homepage", "geo_restricted", "hosts"}
 HOST_KEYS = {"host", "plane", "role", "sample_ok", "path", "note"}
 CAPABILITY_KEYS = {"id", "service", "steps", "formula"}
-STEP_KEYS = {"id", "type", "hosts", "need", "context", "plane"}
+STEP_KEYS = {"id", "type", "hosts", "need", "context", "plane", "unverified"}
 
 ID_RE = re.compile(r"^[a-z0-9]+(?:[-_][a-z0-9]+)*$")
 HOST_RE = re.compile(r"^(?=.{1,253}$)(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z][a-z0-9-]{0,61}[a-z0-9]$")
@@ -270,6 +270,11 @@ def _build_capabilities(source, services, host_rows, problems):
                 built["context"] = True
             else:
                 deciding.append(stid)
+            unverified = step.get("unverified", False)
+            if not isinstance(unverified, bool):
+                problems.append(f"{where} step {stid}: unverified must be true or false")
+            if unverified is True:
+                built["unverified"] = True
             built_steps.append(built)
         if not deciding:
             problems.append(f"{where}: needs a step that is not context")
