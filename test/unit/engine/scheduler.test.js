@@ -134,23 +134,43 @@ describe("clusters", () => {
 });
 
 describe("createRun quick mode", () => {
-  it("stops a category once the interval is narrow and 4+ clusters counted", async () => {
-    const registry = makeRegistry({ social: rows("s", 20) });
-    const fake = fakeProbe(() => ({ verdict: "blocked", excluded: false }));
+  it("keeps sampling unanimous results until the label is decisive", async () => {
+    const registry = makeRegistry({ social: rows("s", 20), music: rows("m", 20) });
+    const fake = fakeProbe((s) => ({ verdict: s.category === "social" ? "blocked" : "ok", excluded: false }));
     const run = createRun({ registry, probeService: fake.probe, maxConcurrency: 1, now });
     const summary = await drive(run);
-    // All blocked: Beta(1 + n, 1) is 0.35 wide or less first at n = 6.
-    expect(fake.calls).toHaveLength(6);
+    // The width rule alone would stop at 6 and say mixed; lo > 0.7 (or hi < 0.3) needs 8.
+    expect(fake.calls).toHaveLength(16);
     expect(summary.reason).toBe("complete");
-    expect(summary.categories[0]).toMatchObject({ id: "social", n: 6, k: 6, done: true });
+    expect(summary.categories).toEqual([
+      expect.objectContaining({ id: "social", n: 8, k: 8, label: "mostly_blocked", done: true }),
+      expect.objectContaining({ id: "music", n: 8, k: 0, label: "mostly_open", done: true }),
+    ]);
   });
 
-  it("does not overshoot much with 8 probes in flight", async () => {
-    const registry = makeRegistry({ social: rows("s", 20) });
+  it("stops mixed results by the width rule", async () => {
+    const registry = makeRegistry({ news: rows("n", 40) });
+    const fake = fakeProbe((s) => ({ verdict: Number(s.id.slice(1)) % 2 ? "ok" : "blocked", excluded: false }));
+    const summary = await drive(createRun({ registry, probeService: fake.probe, maxConcurrency: 1, now }));
+    const state = summary.categories[0];
+    expect(state.n).toBeLessThan(40);
+    expect(state.hi - state.lo).toBeLessThanOrEqual(0.35);
+    expect(state).toMatchObject({ label: "mixed", done: true });
+  });
+
+  it("says mixed when a small unanimous category runs out of clusters", async () => {
+    const registry = makeRegistry({ search: rows("q", 5) });
     const fake = fakeProbe(() => ({ verdict: "blocked", excluded: false }));
     const summary = await drive(createRun({ registry, probeService: fake.probe, now }));
-    expect(fake.calls.length).toBeLessThanOrEqual(12);
-    expect(summary.categories[0]).toMatchObject({ k: fake.calls.length, label: "mostly_blocked" });
+    expect(summary.categories[0]).toMatchObject({ n: 5, k: 5, label: "mixed", done: true });
+  });
+
+  it("does not overshoot with many probes in flight", async () => {
+    const registry = makeRegistry({ social: rows("s", 20) });
+    const fake = fakeProbe(() => ({ verdict: "blocked", excluded: false }));
+    const summary = await drive(createRun({ registry, probeService: fake.probe, maxConcurrency: 8, now }));
+    expect(fake.calls).toHaveLength(8);
+    expect(summary.categories[0]).toMatchObject({ n: 8, k: 8, label: "mostly_blocked" });
   });
 
   it("tests every cluster of a small mixed category, then says mixed", async () => {
@@ -205,13 +225,32 @@ describe("createRun quick mode", () => {
     expect(updates.find(([s]) => s.id === "ai" && s.n === 1)).toBeTruthy();
   });
 
-  it("spreads probes over categories by posterior variance", async () => {
-    const registry = makeRegistry({ ai: rows("a", 10), video: rows("v", 10) });
+  it("takes categories in turn", async () => {
+    const registry = makeRegistry({ ai: rows("a", 10), video: rows("v", 10), dev: rows("d", 10) });
     const fake = fakeProbe(() => ({ verdict: "blocked", excluded: false }));
-    await drive(createRun({ registry, probeService: fake.probe, maxConcurrency: 4, now }));
-    const first = fake.calls.slice(0, 4);
-    expect(first.filter((id) => id.startsWith("a"))).toHaveLength(2);
-    expect(first.filter((id) => id.startsWith("v"))).toHaveLength(2);
+    await drive(createRun({ registry, probeService: fake.probe, maxConcurrency: 1, now }));
+    expect(fake.calls.slice(0, 6).map((id) => id[0])).toEqual(["a", "v", "d", "a", "v", "d"]);
+  });
+
+  it("does not let slow categories hold every slot", async () => {
+    const registry = makeRegistry({ slow: rows("s", 20), fast: rows("f", 20) });
+    const fake = fakeProbe((s) => (s.category === "slow"
+      ? { verdict: "blocked", excluded: false, delay: 12000 }
+      : { verdict: "ok", excluded: false, delay: 300 }));
+    const run = createRun({ registry, probeService: fake.probe, maxConcurrency: 4, now });
+    const done = run.start();
+    await vi.advanceTimersByTimeAsync(5000);
+    expect(run.states()[1]).toMatchObject({ id: "fast", label: "mostly_open", done: true });
+    await vi.runAllTimersAsync();
+    await done;
+  });
+
+  it("uses the plan defaults: 12 in flight, 30 s budget", async () => {
+    const registry = makeRegistry({ ai: rows("a", 20), video: rows("v", 20) });
+    const fake = fakeProbe(() => ({ verdict: "ok", excluded: false, delay: 31000 }));
+    const summary = await drive(createRun({ registry, probeService: fake.probe, mode: "quick", now }));
+    expect(fake.maxInFlight).toBe(12);
+    expect(summary.reason).toBe("budget");
   });
 
   it("keeps at most one probe in flight per host", async () => {
@@ -320,7 +359,7 @@ describe("concurrency", () => {
     }
     await vi.runAllTimersAsync();
     await done;
-    expect(Math.min(...seen)).toBe(8);
+    expect(Math.min(...seen)).toBe(12);
   });
 
   it("slows a run down when failures jump", async () => {
@@ -332,7 +371,7 @@ describe("concurrency", () => {
         ? { verdict: "ok", excluded: false, delay: 1000 }
         : { verdict: "ok", excluded: false, failed: true, delay: 1000 + count };
     });
-    const run = createRun({ registry, probeService: fake.probe, mode: "full", now });
+    const run = createRun({ registry, probeService: fake.probe, mode: "full", maxConcurrency: 8, now });
     const seen = [];
     const done = run.start();
     for (let t = 0; t < 30; t += 1) {
