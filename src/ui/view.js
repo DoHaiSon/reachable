@@ -1,0 +1,328 @@
+/**
+ * View logic of the check page, kept apart from the DOM so it can be tested:
+ * the results model fed by engine events, the summary sentence, the interval
+ * band, tile monograms and the custom host field.
+ */
+
+/** Look of each verdict: icon in the page sprite and colour tone (plan 11.1 item 8). */
+export const VERDICT_LOOK = {
+  ok: { icon: "ok", tone: "ok" },
+  likely_ok: { icon: "likely", tone: "ok" },
+  partial: { icon: "partial", tone: "partial" },
+  blocked: { icon: "blocked", tone: "blocked" },
+  provider_rejects: { icon: "region", tone: "region" },
+  unknown: { icon: "unknown", tone: "unknown" },
+  untested: { icon: "pending", tone: "muted" },
+};
+
+/** Look of each category label. */
+export const LABEL_LOOK = {
+  mostly_blocked: { icon: "blocked", tone: "blocked" },
+  mostly_open: { icon: "ok", tone: "ok" },
+  mixed: { icon: "partial", tone: "partial" },
+  insufficient: { icon: "unknown", tone: "unknown" },
+  waiting: { icon: "pending", tone: "muted" },
+  checking: { icon: "pending", tone: "muted" },
+};
+
+/** Planes in display order. */
+export const PLANES = ["web", "auth", "api", "data", "realtime"];
+
+/** Most custom hosts in one run. */
+export const MAX_HOSTS = 10;
+
+/**
+ * Empty results of a run.
+ *
+ * Parameters
+ * ----------
+ * categories
+ *     Category ids of the run, in order.
+ * total
+ *     Number of services the run will test.
+ *
+ * Returns
+ * -------
+ * Results object: categories (Map of id to CategoryState or null), services
+ * (Map of service id to {category, planes, verdict}), custom (ids of custom
+ * hosts in order), checked, total, ended, stopped.
+ */
+export function createResults(categories, total) {
+  return {
+    categories: new Map(categories.map((id) => [id, null])),
+    services: new Map(),
+    custom: [],
+    checked: 0,
+    total,
+    ended: false,
+    stopped: false,
+  };
+}
+
+/**
+ * Apply one engine event to the results.
+ *
+ * Parameters
+ * ----------
+ * results
+ *     Results object, changed in place.
+ * event
+ *     Engine event: category, service or end.
+ *
+ * Returns
+ * -------
+ * What changed: {kind: "category", id} or {kind: "service", id, category} or {kind: "end"}, or null.
+ */
+export function applyEvent(results, event) {
+  if (event.type === "category") {
+    if (!results.categories.has(event.state.id)) return null;
+    results.categories.set(event.state.id, event.state);
+    return { kind: "category", id: event.state.id };
+  }
+  if (event.type === "service") {
+    if (!results.services.has(event.service)) results.checked += 1;
+    results.services.set(event.service, { category: event.category, planes: event.planes, verdict: event.verdict });
+    if (event.category === "custom" && !results.custom.includes(event.service)) results.custom.push(event.service);
+    return { kind: "service", id: event.service, category: event.category };
+  }
+  if (event.type === "end") {
+    results.ended = true;
+    results.stopped = Boolean(event.stopped);
+    return { kind: "end" };
+  }
+  return null;
+}
+
+/**
+ * Display state of a category card.
+ *
+ * Parameters
+ * ----------
+ * state
+ *     CategoryState, or null before the first event.
+ *
+ * Returns
+ * -------
+ * One of the CategoryState labels once the category is done or decided,
+ * "checking" while it runs, "waiting" before it starts.
+ */
+export function cardLabel(state) {
+  if (!state) return "waiting";
+  if (state.done || state.label === "mostly_blocked" || state.label === "mostly_open") return state.label;
+  return state.n > 0 ? "checking" : "waiting";
+}
+
+/**
+ * Sort the categories of a run for the summary.
+ *
+ * Parameters
+ * ----------
+ * results
+ *     Results object.
+ *
+ * Returns
+ * -------
+ * Object with phase ("running", "done", "stopped"), blocked, open, mixed and
+ * unclear (category ids, in run order), checked and total.
+ */
+export function summarize(results) {
+  const out = { blocked: [], open: [], mixed: [], unclear: [] };
+  for (const [id, state] of results.categories) {
+    const label = state ? state.label : "insufficient";
+    if (label === "mostly_blocked") out.blocked.push(id);
+    else if (label === "mostly_open") out.open.push(id);
+    else if (label === "mixed" && state.done) out.mixed.push(id);
+    else out.unclear.push(id);
+  }
+  const phase = results.ended ? (results.stopped ? "stopped" : "done") : "running";
+  return { phase, ...out, checked: results.checked, total: results.total };
+}
+
+/**
+ * Translation key of the summary sentence and which lists it names.
+ *
+ * Parameters
+ * ----------
+ * summary
+ *     Output of ``summarize``.
+ *
+ * Returns
+ * -------
+ * The key: summary.blocks_lets, summary.blocks, summary.lets, summary.mixed or summary.unclear.
+ */
+export function summaryKey(summary) {
+  if (summary.blocked.length && summary.open.length) return "summary.blocks_lets";
+  if (summary.blocked.length) return "summary.blocks";
+  if (summary.open.length) return "summary.lets";
+  if (summary.mixed.length) return "summary.mixed";
+  return "summary.unclear";
+}
+
+/**
+ * Join names into one phrase, such as "Games, Social and 2 more".
+ *
+ * Parameters
+ * ----------
+ * names
+ *     Display names.
+ * lang
+ *     Language code for the list format.
+ * more
+ *     Function that gives the "N more" text for a count.
+ * max
+ *     Most names shown before "N more".
+ *
+ * Returns
+ * -------
+ * The phrase.
+ */
+export function joinNames(names, lang, more, max = 3) {
+  const shown = names.length > max ? [...names.slice(0, max - 1), more(names.length - max + 1)] : names;
+  try {
+    return new Intl.ListFormat(lang, { style: "long", type: "conjunction" }).format(shown);
+  } catch {
+    return shown.join(", ");
+  }
+}
+
+/**
+ * Positions of the interval band, in percent of the track.
+ *
+ * Parameters
+ * ----------
+ * state
+ *     CategoryState, or null.
+ *
+ * Returns
+ * -------
+ * Object with lo and hi (percent, whole numbers) and mark (k / n in percent, or null before any result).
+ */
+export function band(state) {
+  if (!state) return { lo: 0, hi: 100, mark: null };
+  const pct = (x) => Math.round(Math.min(1, Math.max(0, x)) * 100);
+  return { lo: pct(state.lo), hi: pct(state.hi), mark: state.n > 0 ? pct(state.k / state.n) : null };
+}
+
+/**
+ * Small stable hash of a text (FNV-1a).
+ *
+ * Parameters
+ * ----------
+ * text
+ *     Any string.
+ *
+ * Returns
+ * -------
+ * A non negative integer below 2 ** 32.
+ */
+export function hash(text) {
+  let value = 2166136261;
+  for (let i = 0; i < text.length; i += 1) {
+    value ^= text.charCodeAt(i);
+    value = Math.imul(value, 16777619) >>> 0;
+  }
+  return value;
+}
+
+/**
+ * Monogram of a service: its first letter on a plate whose hue comes from the id (plan 11.5 step 4).
+ *
+ * Parameters
+ * ----------
+ * name
+ *     Service name.
+ * id
+ *     Service id.
+ *
+ * Returns
+ * -------
+ * Object with letter and hue (0 to 359).
+ */
+export function monogram(name, id) {
+  const first = [...String(name).trim()].find((c) => /[\p{L}\p{N}]/u.test(c)) || "?";
+  return { letter: first.toLocaleUpperCase(), hue: hash(String(id)) % 360 };
+}
+
+const LABEL = /^(?!-)[a-z0-9-]{1,63}(?<!-)$/;
+
+/**
+ * Check one host name.
+ *
+ * Parameters
+ * ----------
+ * host
+ *     Host name in lower case.
+ *
+ * Returns
+ * -------
+ * True for a dotted host name with a letter top level label, or an IPv4 address.
+ */
+export function isHost(host) {
+  if (/^\d{1,3}(\.\d{1,3}){3}$/.test(host)) return host.split(".").every((n) => Number(n) <= 255);
+  if (host.length > 253) return false;
+  const labels = host.split(".");
+  return labels.length >= 2 && labels.every((l) => LABEL.test(l)) && /^[a-z]{2,63}$|^xn--[a-z0-9-]+$/.test(labels.at(-1));
+}
+
+/**
+ * Read the custom host field.
+ *
+ * Parameters
+ * ----------
+ * text
+ *     What the user typed: host names or https addresses, split by spaces, commas or new lines.
+ *
+ * Returns
+ * -------
+ * Object with hosts (valid, unique, lower case, at most MAX_HOSTS) and invalid (the rest as typed).
+ */
+export function parseHosts(text) {
+  const hosts = [];
+  const invalid = [];
+  for (const raw of String(text || "").split(/[\s,]+/).filter(Boolean)) {
+    let host = raw.toLowerCase().replace(/^https?:\/\//, "").replace(/[/?#].*$/, "").replace(/\.$/, "");
+    try {
+      if (/[^\x00-\x7f]/.test(host)) host = new URL("https://" + host).hostname;
+    } catch {
+      host = "";
+    }
+    if (!isHost(host)) invalid.push(raw);
+    else if (!hosts.includes(host)) hosts.push(host);
+  }
+  if (hosts.length > MAX_HOSTS) invalid.push(...hosts.splice(MAX_HOSTS));
+  return { hosts, invalid };
+}
+
+/**
+ * Services of one category, most popular first.
+ *
+ * Parameters
+ * ----------
+ * registry
+ *     The registry.
+ * category
+ *     Category id.
+ *
+ * Returns
+ * -------
+ * Array of service objects.
+ */
+export function servicesOf(registry, category) {
+  return registry.services.filter((s) => s.category === category).sort((a, b) => a.popularity_rank - b.popularity_rank);
+}
+
+/**
+ * Plane results of a service in display order.
+ *
+ * Parameters
+ * ----------
+ * planes
+ *     ProbeResult objects.
+ *
+ * Returns
+ * -------
+ * The same objects sorted by plane.
+ */
+export function sortPlanes(planes) {
+  return [...planes].sort((a, b) => PLANES.indexOf(a.plane) - PLANES.indexOf(b.plane));
+}
