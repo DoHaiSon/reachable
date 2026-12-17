@@ -1,26 +1,155 @@
 [
-  {"id": "doh-cloudflare", "group": "doh", "url": "https://cloudflare-dns.com/dns-query?name=example.com&type=A", "headers": {"accept": "application/dns-json"}},
-  {"id": "doh-cloudflare-ip", "group": "doh", "url": "https://1.1.1.1/dns-query?name=example.com&type=A", "headers": {"accept": "application/dns-json"}},
-  {"id": "doh-google", "group": "doh", "url": "https://dns.google/resolve?name=example.com&type=A"},
-  {"id": "doh-google-nx", "group": "doh", "url": "https://dns.google/resolve?name=nx-reachable-check.invalid&type=A"},
-  {"id": "doh-quad9", "group": "doh", "url": "https://dns.quad9.net:5053/dns-query?name=example.com&type=A"},
-  {"id": "doh-adguard", "group": "doh", "url": "https://dns.adguard-dns.com/resolve?name=example.com&type=A"},
-  {"id": "doh-alidns", "group": "doh", "url": "https://dns.alidns.com/resolve?name=example.com&type=1"},
-  {"id": "ai-openai-models", "group": "s3", "url": "https://api.openai.com/v1/models"},
-  {"id": "ai-gemini-models", "group": "s3", "url": "https://generativelanguage.googleapis.com/v1beta/models"},
-  {"id": "ai-gemini-badkey", "group": "s3", "url": "https://generativelanguage.googleapis.com/v1beta/models?key=reachable-not-a-key"},
-  {"id": "ai-anthropic-models", "group": "s3", "url": "https://api.anthropic.com/v1/models"},
-  {"id": "ai-anthropic-browser", "group": "s3", "url": "https://api.anthropic.com/v1/models", "headers": {"anthropic-dangerous-direct-browser-access": "true"}},
-  {"id": "fast-home", "group": "s10", "url": "https://fast.com/"},
-  {"id": "fast-api-notoken", "group": "s10", "url": "https://api.fast.com/netflix/speedtest/v2?https=true&urlCount=1"},
-  {"id": "geo-cf-trace", "group": "s5", "url": "https://www.cloudflare.com/cdn-cgi/trace"},
-  {"id": "geo-cf-trace-1111", "group": "s5", "url": "https://one.one.one.one/cdn-cgi/trace"},
-  {"id": "geo-cf-speed-meta", "group": "s5", "url": "https://speed.cloudflare.com/meta"},
-  {"id": "geo-apple-gcc", "group": "s5", "url": "https://gspe1-ssl.ls.apple.com/pep/gcc"},
-  {"id": "geo-mullvad", "group": "s5", "url": "https://am.i.mullvad.net/json"},
-  {"id": "geo-ipinfo", "group": "s5", "url": "https://ipinfo.io/json"},
-  {"id": "geo-dbip", "group": "s5", "url": "https://api.db-ip.com/v2/free/self"},
-  {"id": "yt-report-mapping", "group": "s10", "url": "https://redirector.googlevideo.com/report_mapping?di=no"},
-  {"id": "steam-cm-list", "group": "s10", "url": "https://api.steampowered.com/ISteamDirectory/GetCMListForConnect/v1/?cellid=0"},
-  {"id": "steam-content-servers", "group": "s10", "url": "https://api.steampowered.com/IContentServerDirectoryService/GetServersForSteamPipe/v1/?cell_id=0"}
+ {
+  "id": "doh-cloudflare",
+  "group": "doh",
+  "url": "https://cloudflare-dns.com/dns-query?name=example.com&type=A",
+  "headers": {
+   "accept": "application/dns-json"
+  }
+ },
+ {
+  "id": "doh-cloudflare-ct",
+  "group": "doh",
+  "url": "https://cloudflare-dns.com/dns-query?name=example.com&type=A&ct=application/dns-json"
+ },
+ {
+  "id": "doh-cloudflare-ip",
+  "group": "doh",
+  "url": "https://1.1.1.1/dns-query?name=example.com&type=A",
+  "headers": {
+   "accept": "application/dns-json"
+  }
+ },
+ {
+  "id": "doh-google",
+  "group": "doh",
+  "url": "https://dns.google/resolve?name=example.com&type=A"
+ },
+ {
+  "id": "doh-google-nx",
+  "group": "doh",
+  "url": "https://dns.google/resolve?name=nx-reachable-check.invalid&type=A"
+ },
+ {
+  "id": "doh-quad9",
+  "group": "doh",
+  "url": "https://dns.quad9.net:5053/dns-query?name=example.com&type=A"
+ },
+ {
+  "id": "doh-adguard",
+  "group": "doh",
+  "url": "https://dns.adguard-dns.com/resolve?name=example.com&type=A"
+ },
+ {
+  "id": "doh-alidns",
+  "group": "doh",
+  "url": "https://dns.alidns.com/resolve?name=example.com&type=1"
+ },
+ {
+  "id": "doh-nextdns",
+  "group": "doh",
+  "url": "https://dns.nextdns.io/dns-query?name=example.com&type=A",
+  "headers": {
+   "accept": "application/dns-json"
+  }
+ },
+ {
+  "id": "ai-openai-models",
+  "group": "s3",
+  "url": "https://api.openai.com/v1/models"
+ },
+ {
+  "id": "ai-gemini-models",
+  "group": "s3",
+  "url": "https://generativelanguage.googleapis.com/v1beta/models"
+ },
+ {
+  "id": "ai-gemini-badkey",
+  "group": "s3",
+  "url": "https://generativelanguage.googleapis.com/v1beta/models?key=reachable-not-a-key"
+ },
+ {
+  "id": "ai-anthropic-models",
+  "group": "s3",
+  "url": "https://api.anthropic.com/v1/models"
+ },
+ {
+  "id": "ai-anthropic-browser",
+  "group": "s3",
+  "url": "https://api.anthropic.com/v1/models",
+  "headers": {
+   "anthropic-dangerous-direct-browser-access": "true"
+  }
+ },
+ {
+  "id": "fast-home",
+  "group": "s10",
+  "url": "https://fast.com/"
+ },
+ {
+  "id": "fast-api-notoken",
+  "group": "s10",
+  "url": "https://api.fast.com/netflix/speedtest/v2?https=true&urlCount=1"
+ },
+ {
+  "id": "fast-api-token",
+  "group": "s10",
+  "url": "https://api.fast.com/netflix/speedtest/v2?https=true&token=YXNkZmFzZGxmbnNkYWZoYXNkZmhrYWxm&urlCount=1",
+  "note": "public token shipped in fast.com app js, rotates"
+ },
+ {
+  "id": "fast-api-badtoken",
+  "group": "s10",
+  "url": "https://api.fast.com/netflix/speedtest/v2?https=true&token=reachable-not-a-token&urlCount=1"
+ },
+ {
+  "id": "geo-cf-trace",
+  "group": "s5",
+  "url": "https://www.cloudflare.com/cdn-cgi/trace"
+ },
+ {
+  "id": "geo-cf-trace-1111",
+  "group": "s5",
+  "url": "https://one.one.one.one/cdn-cgi/trace"
+ },
+ {
+  "id": "geo-cf-speed-meta",
+  "group": "s5",
+  "url": "https://speed.cloudflare.com/meta"
+ },
+ {
+  "id": "geo-apple-gcc",
+  "group": "s5",
+  "url": "https://gspe1-ssl.ls.apple.com/pep/gcc"
+ },
+ {
+  "id": "geo-mullvad",
+  "group": "s5",
+  "url": "https://am.i.mullvad.net/json"
+ },
+ {
+  "id": "geo-ipinfo",
+  "group": "s5",
+  "url": "https://ipinfo.io/json"
+ },
+ {
+  "id": "geo-dbip",
+  "group": "s5",
+  "url": "https://api.db-ip.com/v2/free/self"
+ },
+ {
+  "id": "yt-report-mapping",
+  "group": "s10",
+  "url": "https://redirector.googlevideo.com/report_mapping?di=no"
+ },
+ {
+  "id": "steam-cm-list",
+  "group": "s10",
+  "url": "https://api.steampowered.com/ISteamDirectory/GetCMListForConnect/v1/?cellid=0"
+ },
+ {
+  "id": "steam-content-servers",
+  "group": "s10",
+  "url": "https://api.steampowered.com/IContentServerDirectoryService/GetServersForSteamPipe/v1/?cell_id=0"
+ }
 ]
