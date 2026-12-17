@@ -1,0 +1,18 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; connect-src https: http://neverssl.com; base-uri 'none'; form-action 'none'">
+<meta name="robots" content="noindex">
+<title>Reachable probe lab</title>
+<script type="module" src="./probe-lab.js"></script>
+</head>
+<body>
+<h1>Reachable probe lab</h1>
+<p>Times a few probes to public hosts and to known dead targets. Nothing is sent anywhere. Copy the result and share it if you like.</p>
+<p><label><input type="checkbox" id="speed"> Include speed test (about 6 MB)</label></p>
+<p><button id="run" type="button">Run</button> <button id="copy" type="button" disabled>Copy result</button> <span id="state"></span></p>
+<pre id="out"></pre>
+</body>
+</html>
