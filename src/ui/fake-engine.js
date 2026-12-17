@@ -15,6 +15,7 @@
  */
 import { CATEGORY_IDS } from "./categories.js";
 import { sampleRegistry } from "./sample-registry.js";
+import { serviceVerdict } from "../engine/verdict.js";
 
 /** Clusters sampled per category in a quick run (plan 7.3). */
 export const QUICK_CLUSTERS = 4;
@@ -71,7 +72,7 @@ export function demoProfile(service, plane) {
 }
 
 /**
- * Verdict of one service from its plane results, a simplified stand-in for src/engine/verdict.js.
+ * Verdict of one service from its plane results, through src/engine/verdict.js.
  *
  * Parameters
  * ----------
@@ -84,17 +85,21 @@ export function demoProfile(service, plane) {
  *
  * Returns
  * -------
- * Verdict object: verdict, reason, excluded, confidence.
+ * Verdict from src/engine/verdict.js, or a provider_rejects stand-in for
+ * the capability verdict.
  */
 export function fakeVerdict(service, planes, region) {
-  const failed = planes.filter((p) => p.outcome !== "ok");
-  const make = (verdict, reason, confidence = "high") => ({ verdict, reason, excluded: false, confidence });
-  if (region) return make("provider_rejects", "region");
-  if (service.geo_restricted && failed.some((p) => p.plane === "auth")) return make("blocked", "geo_login", "low");
-  if (failed.length === 0) return make("ok", "all_ok");
-  if (failed.length === planes.length) return make("blocked", "all_fail");
-  if (failed.every((p) => p.outcome === "timeout") && planes[0].outcome === "ok" && failed.every((p) => p.plane === "realtime")) return make("likely_ok", "slow_part", "low");
-  return make("partial", "some_fail");
+  if (region) return { verdict: "provider_rejects", reason: "provider_rejects", excluded: false, confidence: "high" };
+  const byPlane = {};
+  for (const p of planes) (byPlane[p.plane] ||= []).push(p);
+  // The demo runner and public DNS always see the service, so a failure reads as blocked here.
+  return serviceVerdict({
+    planes: byPlane,
+    r: { outcome: "ok" },
+    d: { status: "ok" },
+    snapshotAgeDays: 1,
+    geoRestricted: service.geo_restricted || null,
+  });
 }
 
 /**
