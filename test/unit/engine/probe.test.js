@@ -1,0 +1,208 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { isSrflx, probeHost, probeUdp, probeUrl } from "../../../src/engine/probe.js";
+import { fakeFetch, fakePeerConnection, fakeWebSocket } from "./probe-fakes.js";
+
+const now = () => Date.now();
+const web = { host: "www.example.com", plane: "web", type: "https" };
+
+/**
+ * Run a probe promise while advancing fake time.
+ *
+ * Parameters
+ * ----------
+ * promise
+ *     The probe promise.
+ * ms
+ *     Fake milliseconds to advance.
+ *
+ * Returns
+ * -------
+ * The settled value of the promise.
+ */
+async function settle(promise, ms) {
+  await vi.advanceTimersByTimeAsync(ms);
+  return promise;
+}
+
+beforeEach(() => vi.useFakeTimers());
+afterEach(() => vi.useRealTimers());
+
+describe("probeUrl", () => {
+  it("defaults to /favicon.ico over https with a random query", () => {
+    const url = new URL(probeUrl(web, () => 0.123456));
+    expect(url.protocol).toBe("https:");
+    expect(url.pathname).toBe("/favicon.ico");
+    expect(url.searchParams.get("r")).toBeTruthy();
+  });
+
+  it("keeps a custom path and its query", () => {
+    const url = new URL(probeUrl({ ...web, path: "/generate_204?x=1" }));
+    expect(url.pathname).toBe("/generate_204");
+    expect(url.searchParams.get("x")).toBe("1");
+  });
+
+  it("uses wss for WebSocket targets", () => {
+    expect(probeUrl({ host: "ws.example.com", type: "ws" })).toMatch(/^wss:\/\/ws\.example\.com\/\?r=/);
+  });
+
+  it("gives a fresh address each time", () => {
+    expect(probeUrl(web)).not.toBe(probeUrl(web));
+  });
+});
+
+describe("probeHost over https", () => {
+  it("passes on any response, with the probe fetch options", async () => {
+    const fetchImpl = fakeFetch([{ delay: 120, ok: true }]);
+    const result = await settle(probeHost(web, { fetchImpl, now, timeoutMs: 3000 }), 200);
+    expect(result).toMatchObject({ host: "www.example.com", plane: "web", type: "https", outcome: "ok", t_ms: 120, attempt: 1, hint: null });
+    expect(Number.isFinite(result.started_at)).toBe(true);
+    expect(fetchImpl.calls[0].init).toMatchObject({ mode: "no-cors", cache: "no-store", credentials: "omit", referrerPolicy: "no-referrer" });
+  });
+
+  it("retries a failure once after 300 ms with a fresh address", async () => {
+    const fetchImpl = fakeFetch([{ delay: 50, ok: false }, { delay: 80, ok: true }]);
+    const result = await settle(probeHost(web, { fetchImpl, now, timeoutMs: 3000 }), 1000);
+    expect(result).toMatchObject({ outcome: "ok", attempt: 2, t_ms: 80, hint: null });
+    expect(fetchImpl.calls).toHaveLength(2);
+    expect(fetchImpl.calls[1].at - fetchImpl.calls[0].at).toBe(350);
+    expect(fetchImpl.calls[1].url).not.toBe(fetchImpl.calls[0].url);
+  });
+
+  it("fails only when both attempts fail, hint fast_fail", async () => {
+    const fetchImpl = fakeFetch([{ delay: 40, ok: false }]);
+    const result = await settle(probeHost(web, { fetchImpl, now, timeoutMs: 3000 }), 1000);
+    expect(result).toMatchObject({ outcome: "fail", attempt: 2, t_ms: 40, hint: "fast_fail" });
+  });
+
+  it("gives dns_silent for failures at 8 s and later", async () => {
+    const fetchImpl = fakeFetch([{ delay: 10012, ok: false }]);
+    const result = await settle(probeHost(web, { fetchImpl, now, timeoutMs: 12000 }), 30000);
+    expect(result).toMatchObject({ outcome: "fail", attempt: 2, hint: "dns_silent" });
+  });
+
+  it("times out, retries, and gives silent_drop", async () => {
+    const fetchImpl = fakeFetch([{ delay: Infinity }]);
+    const result = await settle(probeHost(web, { fetchImpl, now, timeoutMs: 3000 }), 7000);
+    expect(result).toMatchObject({ outcome: "timeout", attempt: 2, t_ms: 3000, hint: "silent_drop" });
+    expect(fetchImpl.calls.every((c) => c.init.signal.aborted)).toBe(true);
+  });
+
+  it("derives the timeout from R0", async () => {
+    const fetchImpl = fakeFetch([{ delay: Infinity }]);
+    const result = await settle(probeHost(web, { fetchImpl, now, r0: 1000, retry: false }), 7000);
+    expect(result).toMatchObject({ outcome: "timeout", t_ms: 6000, attempt: 1 });
+  });
+
+  it("does not retry when retry is false", async () => {
+    const fetchImpl = fakeFetch([{ delay: 10, ok: false }]);
+    const result = await settle(probeHost(web, { fetchImpl, now, timeoutMs: 3000, retry: false }), 1000);
+    expect(result).toMatchObject({ outcome: "fail", attempt: 1 });
+    expect(fetchImpl.calls).toHaveLength(1);
+  });
+
+  it("stops with AbortError when the run is stopped", async () => {
+    const controller = new AbortController();
+    const fetchImpl = fakeFetch([{ delay: Infinity }]);
+    const run = probeHost(web, { fetchImpl, now, timeoutMs: 3000, signal: controller.signal });
+    const check = expect(run).rejects.toMatchObject({ name: "AbortError" });
+    await vi.advanceTimersByTimeAsync(100);
+    controller.abort();
+    await check;
+    expect(fetchImpl.calls[0].init.signal.aborted).toBe(true);
+  });
+
+  it("rejects an unknown probe type", async () => {
+    await expect(probeHost({ host: "x.test", type: "http" })).rejects.toThrow(TypeError);
+  });
+});
+
+describe("probeHost over wss", () => {
+  const target = { host: "ws.example.com", plane: "realtime", type: "ws" };
+
+  it("passes on open and closes the socket", async () => {
+    const WebSocketImpl = fakeWebSocket({ delay: 90, ok: true });
+    const result = await settle(probeHost(target, { WebSocketImpl, now, timeoutMs: 3000 }), 200);
+    expect(result).toMatchObject({ type: "ws", outcome: "ok", t_ms: 90, attempt: 1 });
+    expect(WebSocketImpl.sockets[0].url).toMatch(/^wss:\/\//);
+    expect(WebSocketImpl.sockets[0].closed).toBe(true);
+  });
+
+  it("fails after error on both attempts", async () => {
+    const WebSocketImpl = fakeWebSocket({ delay: 30, ok: false });
+    const result = await settle(probeHost(target, { WebSocketImpl, now, timeoutMs: 3000 }), 1000);
+    expect(result).toMatchObject({ outcome: "fail", attempt: 2, hint: "fast_fail" });
+    expect(WebSocketImpl.sockets).toHaveLength(2);
+  });
+
+  it("fails when the constructor throws", async () => {
+    const WebSocketImpl = fakeWebSocket({ throws: true });
+    const result = await settle(probeHost(target, { WebSocketImpl, now, timeoutMs: 3000 }), 1000);
+    expect(result).toMatchObject({ outcome: "fail", attempt: 2 });
+  });
+
+  it("times out and closes a silent socket", async () => {
+    const WebSocketImpl = fakeWebSocket({ delay: Infinity });
+    const result = await settle(probeHost(target, { WebSocketImpl, now, timeoutMs: 3000 }), 7000);
+    expect(result).toMatchObject({ outcome: "timeout", hint: "silent_drop" });
+    expect(WebSocketImpl.sockets.every((s) => s.closed)).toBe(true);
+  });
+});
+
+describe("probeUdp", () => {
+  const [A, B] = ["stun:a.test:3478", "stun:b.test:3478"];
+
+  it("reads srflx candidates in both forms", () => {
+    expect(isSrflx({ type: "srflx" })).toBe(true);
+    expect(isSrflx({ candidate: "candidate:2 1 udp 1 1.2.3.4 5 typ srflx raddr 0.0.0.0 rport 0" })).toBe(true);
+    expect(isSrflx({ candidate: "candidate:1 1 udp 1 10.0.0.2 5 typ host" })).toBe(false);
+    expect(isSrflx(null)).toBe(false);
+  });
+
+  it("passes as soon as one server gives srflx", async () => {
+    const Peer = fakePeerConnection({ [A]: {}, [B]: { srflxAt: 150 } });
+    const result = await settle(probeUdp({ RTCPeerConnectionImpl: Peer, now, timeoutMs: 3000, stunServers: [A, B] }), 200);
+    expect(result).toMatchObject({ type: "stun", plane: "realtime", outcome: "ok", t_ms: 150, hint: null });
+    expect(result.servers).toEqual([{ server: A, outcome: "timeout" }, { server: B, outcome: "ok" }]);
+    expect(Peer.peers.every((p) => p.closed)).toBe(true);
+  });
+
+  it("uses two different default servers", async () => {
+    const Peer = fakePeerConnection({});
+    const run = probeUdp({ RTCPeerConnectionImpl: Peer, now, timeoutMs: 3000 });
+    await settle(run, 3000);
+    expect(Peer.peers).toHaveLength(2);
+    expect(Peer.peers[0].server).not.toBe(Peer.peers[1].server);
+  });
+
+  it("fails when gathering ends with no srflx on both servers", async () => {
+    const Peer = fakePeerConnection({ [A]: { completeAt: 400 }, [B]: { completeAt: 500 } });
+    const result = await settle(probeUdp({ RTCPeerConnectionImpl: Peer, now, timeoutMs: 3000, stunServers: [A, B] }), 1000);
+    expect(result).toMatchObject({ outcome: "fail", t_ms: 500 });
+  });
+
+  it("times out when no server answers", async () => {
+    const Peer = fakePeerConnection({});
+    const result = await settle(probeUdp({ RTCPeerConnectionImpl: Peer, now, timeoutMs: 3000, stunServers: [A, B] }), 3000);
+    expect(result).toMatchObject({ outcome: "timeout", t_ms: 3000 });
+  });
+
+  it("gives srflx after the timeout no credit", async () => {
+    const Peer = fakePeerConnection({ [A]: { srflxAt: 5000 }, [B]: {} });
+    const result = await settle(probeUdp({ RTCPeerConnectionImpl: Peer, now, timeoutMs: 3000, stunServers: [A, B] }), 6000);
+    expect(result.outcome).toBe("timeout");
+  });
+
+  it("returns null without WebRTC", async () => {
+    expect(await probeUdp({ RTCPeerConnectionImpl: null })).toBeNull();
+  });
+
+  it("stops with AbortError when the run is stopped", async () => {
+    const controller = new AbortController();
+    const Peer = fakePeerConnection({});
+    const run = probeUdp({ RTCPeerConnectionImpl: Peer, now, timeoutMs: 3000, stunServers: [A, B], signal: controller.signal });
+    const check = expect(run).rejects.toMatchObject({ name: "AbortError" });
+    await vi.advanceTimersByTimeAsync(100);
+    controller.abort();
+    await check;
+  });
+});
