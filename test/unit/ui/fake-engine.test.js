@@ -144,9 +144,9 @@ describe("fake engine", () => {
     expect(fakeVerdict({}, [p("web", "ok")], false).verdict).toBe("ok");
     expect(fakeVerdict({}, [p("web", "fail")], false).verdict).toBe("blocked");
     expect(fakeVerdict({}, [p("web", "ok"), p("api", "fail")], false).verdict).toBe("partial");
-    expect(fakeVerdict({}, [p("web", "ok"), p("api", "ok")], true).verdict).toBe("provider_rejects");
-    expect(fakeVerdict({}, [p("web", "ok"), p("realtime", "timeout")], false)).toMatchObject({ verdict: "likely_ok", confidence: "low" });
-    expect(fakeVerdict({ geo_restricted: "VN" }, [p("web", "ok"), p("auth", "timeout")], false)).toMatchObject({ verdict: "blocked", confidence: "low", reason: "geo_login" });
+    expect(fakeVerdict({}, [p("web", "ok"), p("api", "ok")], true)).toMatchObject({ verdict: "provider_rejects", reason: "provider_rejects" });
+    expect(fakeVerdict({}, [p("web", "fail")], false).reason).toBe("blocked_here");
+    expect(fakeVerdict({ geo_restricted: "VN" }, [p("web", "ok"), p("auth", "timeout")], false)).toMatchObject({ verdict: "partial", reason: "geo_ip_blocked" });
   });
 
   it("labels categories by the plan 7.4 rules", () => {

@@ -529,8 +529,9 @@ export function mountApp(doc, section, { engine }) {
     if (reason && hasKey("reason." + reason)) parts.push(bind(el(doc, "p", "reason"), "reason." + reason));
     if (excluded) parts.push(bind(el(doc, "p", "note"), "details.excluded"));
     const rows = sortPlanes(entry.planes).map((p) => {
-      const tone = p.outcome === "ok" ? "ok" : p.outcome === "timeout" ? "unknown" : "blocked";
-      const icon = p.outcome === "ok" ? "ok" : p.outcome === "timeout" ? "unknown" : "blocked";
+      // A timeout or a stopped probe says nothing sure, so it reads as unknown.
+      const tone = p.outcome === "ok" ? "ok" : p.outcome === "fail" ? "blocked" : "unknown";
+      const icon = tone;
       const row = el(doc, "li", "plane",
         bind(el(doc, "span", "plane-name"), "plane." + p.plane),
         badge(doc, { icon, tone }, "outcome." + p.outcome, { ms: Math.round(p.t_ms) }));

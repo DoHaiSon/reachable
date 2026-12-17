@@ -156,6 +156,7 @@ describe("check page", () => {
     panel.querySelector('.tile[data-service="facebook"] .tile-info').click();
     expect(panel.querySelector(".sheet-title").textContent).toBe("Facebook");
     expect(panel.querySelector(".sheet-back").hidden).toBe(false);
+    expect(panel.querySelector(".reason").textContent).toBe("No part answered here, but it works from elsewhere");
     const parts = [...panel.querySelectorAll(".plane-name")].map((n) => n.textContent);
     expect(parts).toEqual(["Website", "Sign in"]);
     expect(panel.querySelector(".plane .badge").textContent).toMatch(/^Failed after \d+ ms$/);

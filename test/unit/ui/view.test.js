@@ -12,7 +12,7 @@ describe("results model", () => {
     const results = createResults(["games", "dev"], 3);
     expect(applyEvent(results, { type: "category", state: state("games", 0, 0, "insufficient", false) })).toEqual({ kind: "category", id: "games" });
     expect(applyEvent(results, { type: "category", state: state("nope", 0, 0, "insufficient") })).toBeNull();
-    const verdict = { verdict: "blocked", reason: "all_fail", excluded: false, confidence: "high" };
+    const verdict = { verdict: "blocked", reason: "blocked_here", excluded: false, confidence: "high" };
     applyEvent(results, { type: "service", service: "steam", category: "games", planes: [], verdict });
     applyEvent(results, { type: "service", service: "steam", category: "games", planes: [], verdict });
     applyEvent(results, { type: "service", service: "custom:a.example.com", category: "custom", planes: [], verdict });
