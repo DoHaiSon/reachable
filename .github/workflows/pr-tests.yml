@@ -3,7 +3,8 @@ name: PR tests
 # Runs on pull requests to master that change the site: unit tests, a build,
 # and a Chromium-only smoke run of the end to end tests. Pull requests that
 # only touch spikes/, docs/ or Markdown files run nothing (Actions quota).
-# The full run (three browsers, four viewports) is in "Build site" on master.
+# The full run (three browsers, four viewports) is "Build site" run by hand
+# with full_e2e on master.
 # Nothing is deployed and the token can only read.
 on:
   pull_request:

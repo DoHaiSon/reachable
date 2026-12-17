@@ -22,6 +22,7 @@ export const DEFAULTS = {
   openBelow: 0.3,
   window: 8,
   jump: 0.5,
+  smallMin: 2,
 };
 
 /** Verdicts that make a service count as blocked. */
@@ -79,6 +80,33 @@ export function categoryLabel(lo, hi, n, enough, tuning = DEFAULTS) {
   if (n > 0 && hi < tuning.openBelow) return "mostly_open";
   if (enough && n > 0) return "mixed";
   return "insufficient";
+}
+
+/**
+ * Label of a small category whose clusters ran out with unanimous results.
+ *
+ * With fewer clusters than the decisive labels need, all blocked or all open
+ * would read "mixed". It gets the majority label instead, marked low
+ * confidence by the caller.
+ *
+ * Parameters
+ * ----------
+ * n
+ *     Number of clusters that counted.
+ * k
+ *     Number of those clusters that are blocked.
+ * tuning
+ *     Object with smallMin, the fewest counted clusters for this label.
+ *
+ * Returns
+ * -------
+ * "mostly_blocked" or "mostly_open" when the results agree, else null.
+ */
+export function smallUnanimousLabel(n, k, tuning = DEFAULTS) {
+  if (n < tuning.smallMin) return null;
+  if (k === n) return "mostly_blocked";
+  if (k === 0) return "mostly_open";
+  return null;
 }
 
 /**
@@ -281,7 +309,7 @@ export function createRun(options) {
       cluster.pending = 0;
       cluster.started = false;
     }
-    return { id, clusters, pending: 0, done: false, stoppedByRule: false, state: null };
+    return { id, clusters, pending: 0, done: false, stoppedByRule: false, ranOut: false, state: null };
   });
 
   const control = createConcurrency(maxConcurrency, tuning.window, tuning.jump);
@@ -329,13 +357,23 @@ export function createRun(options) {
    *
    * Returns
    * -------
-   * CategoryState {id, n, k, lo, hi, label, done}.
+   * CategoryState {id, n, k, lo, hi, label, confidence, done}. confidence is
+ * "low" for a small unanimous category that ran out of clusters, else "high".
    */
   function stateOf(cat) {
     const { n, k } = counts(cat);
     const { lo, hi } = betaInterval(1 + k, 1 + n - k, tuning.level);
     const enough = cat.done && cat.stoppedByRule;
-    return { id: cat.id, n, k, lo, hi, label: categoryLabel(lo, hi, n, enough, tuning), done: cat.done };
+    let label = categoryLabel(lo, hi, n, enough, tuning);
+    let confidence = "high";
+    if (label === "mixed" && cat.ranOut) {
+      const small = smallUnanimousLabel(n, k, tuning);
+      if (small) {
+        label = small;
+        confidence = "low";
+      }
+    }
+    return { id: cat.id, n, k, lo, hi, label, confidence, done: cat.done };
   }
 
   /**
@@ -454,6 +492,7 @@ export function createRun(options) {
         // Clusters ran out (quick) or every service was tested (full).
         cat.done = true;
         cat.stoppedByRule = true;
+        cat.ranOut = true;
       }
       if (cat.done) changed.push(cat);
     }

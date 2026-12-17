@@ -278,3 +278,12 @@ def test_repository_registry_is_valid_and_up_to_date():
     assert [(st["id"], st.get("context", False)) for st in login["steps"]] == [("web", True), ("auth", False)]
     with open(br.OUTPUT, encoding="utf-8") as handle:
         assert br.same_content(json.load(handle), reg), "run python3 tools/build_registry.py"
+
+
+def test_capability_unverified_step():
+    src = minimal_source()
+    src["capabilities"][0]["steps"][-1]["unverified"] = True
+    steps = br.build(src, NOW)["capabilities"][0]["steps"]
+    assert steps[-1]["unverified"] is True
+    src["capabilities"][0]["steps"][-1]["unverified"] = "yes"
+    assert "unverified must be true or false" in problems_of(src)

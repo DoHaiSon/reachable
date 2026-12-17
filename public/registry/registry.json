@@ -1,6 +1,6 @@
 {
  "version":1,
- "generated_at":"2026-12-17T14:02:08Z",
+ "generated_at":"2026-12-17T14:18:54Z",
  "categories":[
   {"id":"social","order":1},
   {"id":"messaging","order":2},
@@ -493,6 +493,6 @@
   {"host":"dichvucong.baohiemxahoi.gov.vn","service":"bhxh","plane":"web","role":"primary","sample_ok":false,"path":null}
  ],
  "capabilities":[
-  {"id":"vneid_login","service":"vneid","steps":[{"id":"web","type":"https","hosts":["vneid.gov.vn"],"context":true},{"id":"auth","type":"https","hosts":["sso.dancuquocgia.gov.vn"],"plane":"auth"}],"formula":"auth"}
+  {"id":"vneid_login","service":"vneid","steps":[{"id":"web","type":"https","hosts":["vneid.gov.vn"],"context":true},{"id":"auth","type":"https","hosts":["sso.dancuquocgia.gov.vn"],"plane":"auth","unverified":true}],"formula":"auth"}
  ]
 }

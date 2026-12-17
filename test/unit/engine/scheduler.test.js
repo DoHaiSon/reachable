@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
-  buildClusters, categoryLabel, congestionFailure, createConcurrency, createRun, stopRuleMet,
+  buildClusters, categoryLabel, congestionFailure, createConcurrency, createRun, smallUnanimousLabel, stopRuleMet,
 } from "../../../src/engine/scheduler.js";
 
 /**
@@ -108,6 +108,13 @@ beforeEach(() => { vi.useFakeTimers(); });
 afterEach(() => { vi.useRealTimers(); });
 
 describe("labels and stop rule", () => {
+  it("small unanimous label needs agreement and two clusters", () => {
+    expect(smallUnanimousLabel(4, 4)).toBe("mostly_blocked");
+    expect(smallUnanimousLabel(4, 0)).toBe("mostly_open");
+    expect(smallUnanimousLabel(4, 2)).toBe(null);
+    expect(smallUnanimousLabel(1, 1)).toBe(null);
+  });
+
   it("follows plan 7.4", () => {
     expect(categoryLabel(0.75, 0.99, 8, false)).toBe("mostly_blocked");
     expect(categoryLabel(0.01, 0.25, 8, false)).toBe("mostly_open");
@@ -158,11 +165,32 @@ describe("createRun quick mode", () => {
     expect(state).toMatchObject({ label: "mixed", done: true });
   });
 
-  it("says mixed when a small unanimous category runs out of clusters", async () => {
+  it("labels a small blocked category that ran out of clusters with low confidence", async () => {
     const registry = makeRegistry({ search: rows("q", 5) });
     const fake = fakeProbe(() => ({ verdict: "blocked", excluded: false }));
     const summary = await drive(createRun({ registry, probeService: fake.probe, now }));
-    expect(summary.categories[0]).toMatchObject({ n: 5, k: 5, label: "mixed", done: true });
+    expect(summary.categories[0]).toMatchObject({ n: 5, k: 5, label: "mostly_blocked", confidence: "low", done: true });
+  });
+
+  it("labels a small open category that ran out of clusters with low confidence", async () => {
+    const registry = makeRegistry({ music: rows("m", 6) });
+    const fake = fakeProbe(() => ({ verdict: "ok", excluded: false }));
+    const summary = await drive(createRun({ registry, probeService: fake.probe, now }));
+    expect(summary.categories[0]).toMatchObject({ n: 6, k: 0, label: "mostly_open", confidence: "low", done: true });
+  });
+
+  it("leaves a single counted cluster mixed", async () => {
+    const registry = makeRegistry({ vn_public: rows("v", 1) });
+    const fake = fakeProbe(() => ({ verdict: "ok", excluded: false }));
+    const summary = await drive(createRun({ registry, probeService: fake.probe, now }));
+    expect(summary.categories[0]).toMatchObject({ n: 1, label: "mixed", confidence: "high" });
+  });
+
+  it("gives decisive labels from enough clusters high confidence", async () => {
+    const registry = makeRegistry({ social: rows("s", 20) });
+    const fake = fakeProbe(() => ({ verdict: "ok", excluded: false }));
+    const summary = await drive(createRun({ registry, probeService: fake.probe, now }));
+    expect(summary.categories[0]).toMatchObject({ label: "mostly_open", confidence: "high" });
   });
 
   it("does not overshoot with many probes in flight", async () => {

@@ -425,5 +425,6 @@ capabilities:
     service: vneid
     steps:
       - {id: web, type: https, hosts: [vneid.gov.vn], context: true}
-      - {id: auth, type: https, plane: auth, hosts: [sso.dancuquocgia.gov.vn]}
+      # unverified: reports unknown, never blocked, until the login host is confirmed (DECISIONS 8).
+      - {id: auth, type: https, plane: auth, hosts: [sso.dancuquocgia.gov.vn], unverified: true}
     formula: auth

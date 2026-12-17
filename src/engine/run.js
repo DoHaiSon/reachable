@@ -1,0 +1,277 @@
+/**
+ * The real engine for the check page: it joins the probe engine, the
+ * scheduler and the verdicts behind the engine shape the UI expects
+ * (src/ui/app.js): plan(options) and start(options, listener).
+ *
+ * A run measures the baseline first. When every control host fails the
+ * network has no connection and the run ends there, nothing is called
+ * blocked. Then the scheduler samples the categories and each probed service
+ * gets a verdict from its plane results (plan 8.2), or from its capability
+ * when it has one (plan 9.1). There is no runner snapshot in phase 1, so R is
+ * unknown. Public DNS is asked only when every plane of a service failed.
+ *
+ * Events given to the listener:
+ *   {type: "service", service, category, planes: [ProbeResult], verdict: Verdict}
+ *   {type: "category", state: CategoryState}
+ *   {type: "end", stopped, offline}
+ * A custom host is a service with id "custom:<host>" and category "custom".
+ */
+
+import { measureBaseline, DEFAULT_CONTROLS } from "./baseline.js";
+import { UNKNOWN, capabilityVerdict } from "./capability.js";
+import { createDohState, resolve } from "./doh.js";
+import { probeHost } from "./probe.js";
+import { createRun } from "./scheduler.js";
+import { browserOutcome, serviceVerdict } from "./verdict.js";
+
+/**
+ * Probe targets of a list of registry host rows.
+ *
+ * Realtime hosts are probed as WebSocket (wss), every other plane as https.
+ *
+ * Parameters
+ * ----------
+ * rows
+ *     Registry host rows of one service.
+ *
+ * Returns
+ * -------
+ * ProbeTarget list {host, plane, type, path}.
+ */
+export function targetsOf(rows) {
+  return rows.map((row) => ({
+    host: row.host,
+    plane: row.plane,
+    type: row.plane === "realtime" ? "ws" : "https",
+    ...(row.path ? { path: row.path } : {}),
+  }));
+}
+
+/**
+ * Category ids of a run, in registry order.
+ *
+ * Parameters
+ * ----------
+ * registry
+ *     The registry.
+ * categories
+ *     Ids the user chose, or undefined for all.
+ *
+ * Returns
+ * -------
+ * Ordered category ids.
+ */
+function orderedCategories(registry, categories) {
+  return [...registry.categories]
+    .sort((a, b) => a.order - b.order)
+    .map((c) => c.id)
+    .filter((id) => !categories || categories.includes(id));
+}
+
+/**
+ * What a run will test, for the confirmation sheet and the progress bar.
+ *
+ * Quick mode tests about one service per owner cluster, so the count is the
+ * number of clusters; the real number depends on the sampling.
+ *
+ * Parameters
+ * ----------
+ * registry
+ *     The registry.
+ * options
+ *     mode ("quick" or "full"), categories (ids), hosts (custom host names).
+ *
+ * Returns
+ * -------
+ * Object with categories (ids in order), services (count) and hosts.
+ */
+export function planRealRun(registry, { mode = "quick", categories, hosts = [] } = {}) {
+  const order = orderedCategories(registry, categories);
+  const chosen = new Set(order);
+  const services = registry.services.filter((s) => chosen.has(s.category));
+  const count = mode === "full"
+    ? services.length
+    : new Set(services.map((s) => s.category + "/" + (s.owner || s.id))).size;
+  return { categories: order, services: count + hosts.length, hosts: [...hosts] };
+}
+
+/**
+ * Verdict of one probed service.
+ *
+ * Parameters
+ * ----------
+ * service
+ *     Registry service (or a custom host stand-in).
+ * results
+ *     ProbeResult list of its hosts.
+ * capability
+ *     Its capability, or undefined.
+ * lookup
+ *     Function(host) giving a promise of a DohResult, used only when every
+ *     plane failed.
+ *
+ * Returns
+ * -------
+ * A promise of the Verdict. A capability step marked unverified counts as
+ * unknown, so it never reports blocked (DECISIONS 8).
+ */
+export async function verdictOf(service, results, capability, lookup) {
+  const geoRestricted = service.geo_restricted || null;
+  if (capability) {
+    const given = {};
+    for (const step of capability.steps || []) if (step.unverified) given[step.id] = UNKNOWN;
+    const { steps, ...verdict } = capabilityVerdict(capability, { results, stepValues: given, geoRestricted });
+    return verdict;
+  }
+  const planes = {};
+  for (const result of results) (planes[result.plane] ||= []).push(result);
+  let d = null;
+  if (results.length && browserOutcome(planes).outcome === "fail") d = await lookup(results[0].host);
+  return serviceVerdict({ planes, r: null, d, snapshotAgeDays: null, geoRestricted });
+}
+
+/**
+ * Whether an error is the run being stopped.
+ *
+ * Parameters
+ * ----------
+ * error
+ *     Anything thrown.
+ *
+ * Returns
+ * -------
+ * True for an AbortError.
+ */
+function isAbort(error) {
+  return Boolean(error && error.name === "AbortError");
+}
+
+/**
+ * Make the real engine.
+ *
+ * Parameters
+ * ----------
+ * options
+ *     registry (loaded and checked), ctx (probe context, see engineContext in
+ *     probe.js, without signal), controls (baseline control hosts),
+ *     timeoutMs (fixed probe timeout, for tests; the baseline's by default),
+ *     runOptions (extra createRun options such as budgetMs).
+ *
+ * Returns
+ * -------
+ * Object with registry, plan(options) and start(options, listener). start
+ * returns {stop, done}: stop ends the run early, done settles when it ends.
+ */
+export function createEngine({ registry, ctx = {}, controls = DEFAULT_CONTROLS, timeoutMs = null, runOptions = {} }) {
+  const rowsByService = new Map();
+  for (const row of registry.hosts) {
+    if (!rowsByService.has(row.service)) rowsByService.set(row.service, []);
+    rowsByService.get(row.service).push(row);
+  }
+  const capabilityByService = new Map((registry.capabilities || []).map((c) => [c.service, c]));
+
+  return {
+    registry,
+    plan: (options) => planRealRun(registry, options),
+    start(options, listener) {
+      const plan = planRealRun(registry, options);
+      const controller = new AbortController();
+      const probeCtx = { ...ctx, signal: controller.signal };
+      const dohState = createDohState();
+      let stopped = false;
+      let ended = false;
+      let run = null;
+
+      const end = (offline = false) => {
+        if (ended) return;
+        ended = true;
+        listener({ type: "end", stopped, offline });
+      };
+
+      const lookup = (host) => resolve(host, { ...probeCtx, state: dohState }).catch((error) => {
+        if (isAbort(error)) throw error;
+        return { status: "unavailable", answers: [], source: null };
+      });
+
+      /**
+       * Probe one service and give its verdict, with the plane results.
+       *
+       * Parameters
+       * ----------
+       * service
+       *     Registry service or custom host stand-in.
+       * targets
+       *     Its ProbeTargets.
+       * timeout
+       *     Probe timeout in milliseconds.
+       *
+       * Returns
+       * -------
+       * A promise of the Verdict with a planes field.
+       */
+      const probeService = async (service, targets, timeout) => {
+        const results = await Promise.all(targets.map((target) => probeHost(target, { ...probeCtx, timeoutMs: timeout })));
+        const verdict = await verdictOf(service, results, capabilityByService.get(service.id), lookup);
+        return { ...verdict, planes: results };
+      };
+
+      const split = ({ planes, ...verdict }) => ({ planes, verdict });
+
+      const main = async () => {
+        const baseline = await measureBaseline(controls, probeCtx);
+        if (stopped) return;
+        if (baseline.status !== "ok") {
+          end(true);
+          return;
+        }
+        const timeout = Number.isFinite(timeoutMs) ? timeoutMs : baseline.timeout_ms;
+
+        const custom = Promise.all(plan.hosts.map(async (host) => {
+          const service = { id: "custom:" + host, name: host, geo_restricted: null };
+          const result = await probeService(service, [{ host, plane: "web", type: "https" }], timeout);
+          if (stopped) return;
+          listener({ type: "service", service: service.id, category: "custom", ...split(result) });
+        }).map((p) => p.catch((error) => { if (!isAbort(error)) throw error; })));
+
+        if (plan.categories.length) {
+          run = createRun({
+            ...runOptions,
+            registry,
+            mode: options.mode,
+            categories: plan.categories,
+            probeService: (service) => probeService(service, targetsOf(rowsByService.get(service.id) || []), timeout),
+            onUpdate(state, event) {
+              // After a stop only the closing category states pass.
+              if (stopped && event) return;
+              if (event && event.result && event.result.planes) {
+                listener({ type: "service", service: event.serviceId, category: state.id, ...split(event.result) });
+              }
+              listener({ type: "category", state });
+            },
+          });
+          await run.start();
+        }
+        await custom;
+      };
+
+      const done = main().then(
+        () => end(),
+        (error) => {
+          end();
+          if (!isAbort(error)) throw error;
+        },
+      ).then(() => ({ stopped }));
+
+      return {
+        stop() {
+          if (stopped || ended) return;
+          stopped = true;
+          controller.abort();
+          run?.cancel();
+          end();
+        },
+        done,
+      };
+    },
+  };
+}

@@ -230,12 +230,13 @@ function sheet(doc, className, titleId) {
  *     The results section (``data-section="services"``).
  * options
  *     engine: object with registry, plan(options) and start(options, listener).
+ *     demo: true when the engine plays back made up results, shown as a line.
  *
  * Returns
  * -------
  * Controller for tests: confirm(mode), start(mode), results(), openCategory(id), openService(id).
  */
-export function mountApp(doc, section, { engine }) {
+export function mountApp(doc, section, { engine, demo = false }) {
   const win = doc.defaultView;
   const registry = engine.registry;
   const byId = new Map(registry.services.map((s) => [s.id, s]));
@@ -342,14 +343,15 @@ export function mountApp(doc, section, { engine }) {
   const stopButton = el(doc, "button", { type: "button", class: "btn" }, spriteIcon(doc, "stop", 16), bind(el(doc, "span"), "run.stop"));
   const againButton = el(doc, "button", { type: "button", class: "btn primary", hidden: true }, spriteIcon(doc, "again", 16), bind(el(doc, "span"), "run.again"));
   const stoppedNote = bind(el(doc, "p", { class: "stopped-note", hidden: true }), "run.stopped");
-  const summaryCard = el(doc, "div", "card summary", summaryLine, progress,
+  const demoNote = demo ? bind(el(doc, "p", { class: "demo-note", "data-demo": "" }), "run.demo") : null;
+  const summaryCard = el(doc, "div", "card summary", demoNote, summaryLine, progress,
     el(doc, "div", "summary-foot", progressText, el(doc, "div", "summary-actions", stopButton, againButton)), stoppedNote);
   const customTiles = el(doc, "ul", "tiles");
   const customBox = el(doc, "section", { class: "custom", hidden: true }, bind(el(doc, "h3", "block-title"), "custom.title"), customTiles);
   const grid = el(doc, "ul", "cat-grid");
+  const gridTitle = bind(el(doc, "h3", "block-title"), "results.grid");
   const resultsBox = el(doc, "div", { class: "results", hidden: true },
-    bind(el(doc, "h2", "visually-hidden"), "results.title"), summaryCard, customBox,
-    bind(el(doc, "h3", "block-title"), "results.grid"), grid);
+    bind(el(doc, "h2", "visually-hidden"), "results.title"), summaryCard, customBox, gridTitle, grid);
   section.replaceChildren(resultsBox);
 
   // Floating progress pill while the summary card is out of view (third glass surface).
@@ -396,6 +398,8 @@ export function mountApp(doc, section, { engine }) {
     stopButton.hidden = ended;
     againButton.hidden = !ended;
     stoppedNote.hidden = !results.stopped;
+    gridTitle.hidden = summary.offline;
+    grid.hidden = summary.offline;
     resultsBox.dataset.phase = summary.phase;
     updatePill();
   }
@@ -436,6 +440,10 @@ export function mountApp(doc, section, { engine }) {
     const countLine = card.querySelector(".cat-count");
     if (state && state.n > 0) bind(countLine, "card.count", { k: state.k, n: state.n });
     else countLine.textContent = "";
+    const few = state?.confidence === "low" && (label === "mostly_blocked" || label === "mostly_open");
+    let fewNote = card.querySelector(".cat-few");
+    if (few && !fewNote) card.append(fewNote = bind(el(doc, "span", "cat-few note"), "card.few"));
+    if (!few && fewNote) fewNote.remove();
   }
 
   /**
@@ -498,6 +506,7 @@ export function mountApp(doc, section, { engine }) {
     const label = cardLabel(state);
     const head = el(doc, "div", "panel-sub", badge(doc, LABEL_LOOK[label], label === "waiting" || label === "checking" ? "card." + label : "label." + label));
     if (state && state.n > 0) head.append(bind(el(doc, "span", "cat-count"), "card.count", { k: state.k, n: state.n }));
+    if (state?.confidence === "low" && state.done) head.append(bind(el(doc, "span", "note"), "card.few"));
     const services = servicesOf(registry, id);
     const list = el(doc, "ul", "tiles", ...services.map(tile));
     const parts = [head, list];

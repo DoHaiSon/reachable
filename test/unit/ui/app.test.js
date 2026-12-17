@@ -6,6 +6,7 @@ import { renderShell } from "../../../src/shell.js";
 import { setLang } from "../../../src/i18n/index.js";
 import { createFakeEngine } from "../../../src/ui/fake-engine.js";
 import { mountApp } from "../../../src/ui/app.js";
+import { sampleRegistry } from "../../../src/ui/sample-registry.js";
 
 /**
  * Timers that run callbacks only when asked.
@@ -47,13 +48,13 @@ function pageHtml(file = "index.html") {
  * -------
  * Object with the app controller, the timers and query helpers.
  */
-function mount() {
+function mount(options = {}) {
   const html = pageHtml();
   const inner = html.slice(html.indexOf("<head>"), html.lastIndexOf("</body>") + "</body>".length);
   document.documentElement.innerHTML = inner;
   const timers = manualTimers();
   const engine = createFakeEngine({ timers, now: () => 0 });
-  const app = mountApp(document, document.querySelector('[data-section="services"]'), { engine });
+  const app = mountApp(document, document.querySelector('[data-section="services"]'), { engine, ...options });
   return { app, timers, $: (sel) => document.querySelector(sel), $$: (sel) => [...document.querySelectorAll(sel)] };
 }
 
@@ -214,5 +215,27 @@ describe("check page", () => {
     expect($('.cat-card[data-cat="games"]')).toBe(card);
     await setLang("en");
     expect(card.querySelector(".cat-name").textContent).toBe("Games");
+  });
+
+  it("shows a demo line only for the demo engine", () => {
+    const plain = mount();
+    plain.app.start("quick");
+    expect(plain.$("[data-demo]")).toBeNull();
+    const demo = mount({ demo: true });
+    demo.app.start("quick");
+    expect(demo.$("[data-demo]").textContent).toContain("Demo data");
+  });
+
+  it("notes few services on a low confidence card and hides the grid when offline", () => {
+    const { app, $ } = mount();
+    const engine = { registry: sampleRegistry(), plan: () => ({ categories: ["search"], services: 1 }), start: (o, l) => { app.listener = l; return { stop() {} }; } };
+    document.querySelector('[data-section="services"]').replaceChildren();
+    const app2 = mountApp(document, document.querySelector('[data-section="services"]'), { engine });
+    app2.start("quick");
+    app.listener({ type: "category", state: { id: "search", n: 4, k: 0, lo: 0.01, hi: 0.45, label: "mostly_open", confidence: "low", done: true } });
+    expect($('.cat-card[data-cat="search"] .cat-few').textContent).toBe("Few services");
+    app.listener({ type: "end", stopped: false, offline: true });
+    expect($(".summary-line").textContent).toContain("No connection");
+    expect([...document.querySelectorAll(".cat-grid")].at(-1).hidden).toBe(true);
   });
 });
