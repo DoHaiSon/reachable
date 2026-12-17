@@ -19,5 +19,8 @@ export default {
   "how.title": "Cách hoạt động",
   "how.lead": "Trang này sẽ giải thích từng bước và giới hạn của phép kiểm tra.",
   "about.title": "Giới thiệu Reachable",
-  "about.lead": "Công cụ miễn phí, mã nguồn mở của {author}. Không tài khoản, không máy chủ.",
+  "about.lead": "Công cụ miễn phí, mã nguồn mở của Do Hai Son. Không tài khoản, không máy chủ.",
+  "loading": "Đang tải…",
+  "load.error": "Phần này chưa tải được. Hãy tải lại trang để thử lại.",
+  "check.soon": "Danh sách dịch vụ sẽ hiện ở đây.",
 };

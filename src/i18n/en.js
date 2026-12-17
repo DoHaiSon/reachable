@@ -19,5 +19,8 @@ export default {
   "how.title": "How it works",
   "how.lead": "This page will explain each step and the limits of the check.",
   "about.title": "About Reachable",
-  "about.lead": "A free, open source tool by {author}. No account and no server.",
+  "about.lead": "A free, open source tool by Do Hai Son. No account and no server.",
+  "loading": "Loading…",
+  "load.error": "This part did not load. Reload the page to try again.",
+  "check.soon": "The list of services will appear here.",
 };

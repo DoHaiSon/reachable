@@ -8,10 +8,20 @@
  */
 import en from "./en.js";
 
-/** Languages offered, in menu order: code and the language's own name. */
+/**
+ * Languages planned, in menu order: code, the language's own name, writing
+ * direction. Only those with a file under src/i18n/ (a loader below) show in
+ * the menu.
+ */
 export const LANGUAGES = [
-  ["en", "English"],
-  ["vi", "Tiếng Việt"],
+  ["en", "English", "ltr"],
+  ["vi", "Tiếng Việt", "ltr"],
+  ["zh", "简体中文", "ltr"],
+  ["hi", "हिन्दी", "ltr"],
+  ["es", "Español", "ltr"],
+  ["ar", "العربية", "rtl"],
+  ["fr", "Français", "ltr"],
+  ["bn", "বাংলা", "ltr"],
 ];
 
 const loaders = {
@@ -50,6 +60,23 @@ export function currentLang() {
  */
 export function isSupported(code) {
   return code === "en" || Object.hasOwn(loaders, code);
+}
+
+/**
+ * Writing direction of a language.
+ *
+ * Parameters
+ * ----------
+ * code
+ *     Language code.
+ *
+ * Returns
+ * -------
+ * "rtl" for right-to-left languages such as Arabic, "ltr" otherwise.
+ */
+export function dirOf(code) {
+  const entry = LANGUAGES.find(([item]) => item === code);
+  return entry ? entry[2] : "ltr";
 }
 
 /**
@@ -110,6 +137,7 @@ export async function setLang(next, { save = false } = {}) {
   }
   if (globalThis.document) {
     document.documentElement.lang = next;
+    document.documentElement.dir = dirOf(next);
     for (const [el, bindings] of bound) {
       if (!el.isConnected) {
         bound.delete(el);
@@ -201,4 +229,33 @@ export function bind(el, key, params = {}, attr = null) {
   bound.get(el).set(attr || "", binding);
   apply(el, binding);
   return el;
+}
+
+/**
+ * Bind every element under a root that the static HTML marked with
+ * ``data-i18n`` (its text) or ``data-i18n-attr`` ("name=key name=key").
+ *
+ * Parameters
+ * ----------
+ * root
+ *     Element or document to search.
+ *
+ * Returns
+ * -------
+ * The number of bindings made.
+ */
+export function bindAll(root) {
+  let count = 0;
+  for (const el of root.querySelectorAll("[data-i18n]")) {
+    bind(el, el.dataset.i18n);
+    count += 1;
+  }
+  for (const el of root.querySelectorAll("[data-i18n-attr]")) {
+    for (const pair of el.dataset.i18nAttr.split(" ").filter(Boolean)) {
+      const [attr, key] = pair.split("=");
+      bind(el, key, {}, attr);
+      count += 1;
+    }
+  }
+  return count;
 }

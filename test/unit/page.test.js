@@ -7,7 +7,8 @@ import { join } from "node:path";
 const ROOT = process.cwd();
 
 /**
- * Load one of the HTML pages into the jsdom document and run src/page.js on it.
+ * Load one of the HTML pages, drawn the way Vite draws it, into the jsdom
+ * document and run src/page.js on it.
  *
  * Parameters
  * ----------
@@ -19,7 +20,8 @@ const ROOT = process.cwd();
  * The page module.
  */
 async function loadPage(file) {
-  const html = readFileSync(join(ROOT, file), "utf8");
+  const { renderShell } = await import("../../src/shell.js");
+  const html = renderShell(readFileSync(join(ROOT, file), "utf8"));
   document.documentElement.innerHTML = html.replace(/^<!DOCTYPE html>\s*<html[^>]*>/i, "").replace(/<\/html>\s*$/i, "");
   document.documentElement.dataset.page = /data-page="(\w+)"/.exec(html)[1];
   return import("../../src/page.js");
@@ -29,7 +31,8 @@ describe("page shell", () => {
   let mod;
   beforeAll(async () => {
     localStorage.clear();
-    mod = await loadPage("how.html");
+    await loadPage("how.html");
+    mod = await import("../../src/shell.js");
   });
 
   it("names the page from data-page", () => {
@@ -56,6 +59,12 @@ describe("page shell", () => {
     expect(pills[0].getAttribute("rel")).toBe("author noopener");
     expect(pills[0].textContent).toBe("2026 Do Hai Son");
     expect(document.querySelector("#site-footer .foot-top")).not.toBeNull();
+  });
+
+  it("sets the text direction from the language", async () => {
+    const { setLang } = await import("../../src/i18n/index.js");
+    await setLang("en");
+    expect(document.documentElement.dir).toBe("ltr");
   });
 
   it("swaps the language in place, keeping the same elements", async () => {
@@ -102,6 +111,7 @@ describe("pages", () => {
       expect(html, file).toContain('<meta name="referrer" content="no-referrer">');
       expect(html, file).not.toMatch(/<script>(?!<)/);
     }
+    expect(readFileSync(join(ROOT, "index.html"), "utf8")).toContain('<script type="module" src="/src/main.js"></script>');
   });
 
   it("the CSP allows the Google tag and nothing else third-party for scripts", async () => {
@@ -110,5 +120,32 @@ describe("pages", () => {
     expect(CSP).toContain("connect-src https: wss:");
     expect(CSP).toContain("img-src 'self' data: https://*.google-analytics.com https://*.googletagmanager.com");
     expect(CSP).not.toContain("unsafe-inline");
+  });
+});
+
+describe("static shell", () => {
+  it("fills every placeholder with English text and i18n keys", async () => {
+    const { renderShell } = await import("../../src/shell.js");
+    const html = renderShell(readFileSync(join(ROOT, "index.html"), "utf8"));
+    expect(html).not.toContain('<header id="site-header"></header>');
+    expect(html).not.toContain('<main id="main"></main>');
+    expect(html).not.toContain('<footer id="site-footer"></footer>');
+    expect(html).toContain('class="skip-link"');
+    expect(html).toContain('data-i18n="nav.check">Check<');
+    expect(html).toContain('data-section="services"');
+    expect(html).toContain('aria-busy="true"');
+    expect(html).toContain('tabindex="-1"');
+  });
+
+  it("lists only languages that have a translation", async () => {
+    const { renderShell } = await import("../../src/shell.js");
+    const html = renderShell(readFileSync(join(ROOT, "about.html"), "utf8"));
+    const codes = [...html.matchAll(/<option value="(\w+)"/g)].map((m) => m[1]);
+    expect(codes).toEqual(["en", "vi"]);
+  });
+
+  it("escapes text", async () => {
+    const { escapeHtml } = await import("../../src/shell.js");
+    expect(escapeHtml('<a href="x">&\'</a>')).toBe("&lt;a href=&quot;x&quot;&gt;&amp;&#39;&lt;/a&gt;");
   });
 });
