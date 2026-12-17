@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html lang="en" data-glass-tier="1">
+<head>
+  <meta charset="utf-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'self'">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="referrer" content="no-referrer">
+  <meta name="color-scheme" content="light dark">
+  <meta name="theme-color" content="#e6ebf1" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#07090d" media="(prefers-color-scheme: dark)">
+  <title>Reachable glass spike</title>
+  <link rel="stylesheet" href="./glass.css">
+</head>
+<body>
+  <header class="bar glass" id="bar">
+    <strong class="brand">Reachable</strong>
+    <span class="spacer"></span>
+    <button type="button" id="tier" class="pill-btn" aria-label="Glass tier">Glass</button>
+    <button type="button" id="theme" class="pill-btn" aria-label="Theme">Theme</button>
+  </header>
+  <main id="results">
+    <section class="summary card">
+      <h1>This network blocks Games and Social</h1>
+      <p class="muted">Placeholder results, 18 categories, 181 services</p>
+    </section>
+    <div id="cats"></div>
+    <section class="card settings">
+      <label for="level">Glass</label>
+      <input id="level" type="range" min="0" max="100" value="50">
+    </section>
+  </main>
+  <div class="float-summary glass" id="float-summary">12 blocked, 9 partial</div>
+  <div id="extra"></div>
+  <nav class="tabs glass" aria-label="Main">
+    <a href="#" class="tab on">Check</a>
+    <a href="#" class="tab">How it works</a>
+    <a href="#" class="tab">About</a>
+  </nav>
+  <script type="module" src="./glass.js"></script>
+</body>
+</html>
