@@ -1,0 +1,182 @@
+category,service,domain,v2fly,v2fly_list,v2fly_category_lists,simple_icons,simple_icons_license,simple_icons_guidelines
+social,facebook,facebook.com,own,facebook,,Facebook,,y
+social,instagram,instagram.com,own,instagram,,Instagram,,y
+social,tiktok,tiktok.com,own,tiktok,,TikTok,,
+social,snapchat,snapchat.com,own,snap,,Snapchat,,y
+social,linkedin,linkedin.com,own,linkedin,,,,
+social,x,x.com,own,twitter,,X,,y
+social,discord,discord.com,own,discord,,Discord,,y
+social,pinterest,pinterest.com,own,pinterest,,Pinterest,,y
+social,reddit,reddit.com,own,reddit,,Reddit,,y
+social,tumblr,tumblr.com,own,tumblr,,Tumblr,,y
+social,mastodon,joinmastodon.org,category,,category-social-media-!cn,Mastodon,,y
+social,bluesky,bsky.app,own,bluesky,,Bluesky,,y
+social,threads,threads.com,own,threads,,Threads,,y
+messaging,whatsapp,whatsapp.com,own,whatsapp,,WhatsApp,,y
+messaging,telegram,telegram.org,own,telegram,,Telegram,,
+messaging,viber,viber.com,own,viber,,Viber,,y
+messaging,signal,signal.org,own,signal,,Signal,,y
+messaging,wechat,wechat.com,parent,tencent,,WeChat,,y
+messaging,line,line.me,own,line,,LINE,,y
+messaging,messenger,messenger.com,own,messenger,,Messenger,,y
+messaging,zalo,zalo.me,none,,,Zalo,,
+ai,openai,chatgpt.com,own,openai,,,,
+ai,claude,claude.ai,own,anthropic,,Claude,,
+ai,perplexity,perplexity.ai,own,perplexity,,Perplexity,,
+ai,gemini,gemini.google.com,own,google-gemini,,Google Gemini,,
+ai,characterai,character.ai,none,,,,,
+ai,github-copilot,github.com,own,github-copilot,,GitHub Copilot,MIT,
+ai,windsurf,windsurf.com,own,windsurf,,Windsurf,,y
+ai,grok,grok.com,own,xai,,,,
+ai,deepseek,deepseek.com,own,deepseek,,DeepSeek,,
+ai,huggingface,huggingface.co,own,huggingface,,Hugging Face,,y
+ai,ms-copilot,copilot.microsoft.com,parent,bing,category-ai-!cn,,,
+ai,mistral,mistral.ai,category,,category-ai-!cn,Mistral AI,,
+ai,openrouter,openrouter.ai,category,,category-ai-!cn,OpenRouter,,
+video,youtube,youtube.com,own,youtube,,YouTube,,y
+video,netflix,netflix.com,own,netflix,,Netflix,,y
+video,twitch,twitch.tv,own,twitch,,Twitch,,y
+video,disneyplus,disneyplus.com,own,disney,,,,
+video,primevideo,primevideo.com,own,primevideo,,,,
+video,vimeo,vimeo.com,own,vimeo,,Vimeo,,y
+video,hbomax,hbomax.com,own,hbo,,HBO Max,,
+video,dailymotion,dailymotion.com,own,dailymotion,,Dailymotion,,
+video,fptplay,fptplay.vn,none,,,,,
+video,vieon,vieon.vn,none,,,,,
+video,tv360,tv360.vn,none,,,,,
+shopping,amazon,amazon.com,own,amazon,,,,
+shopping,shopee,shopee.vn,own,shopee,,Shopee,,
+shopping,temu,temu.com,none,,,,,
+shopping,taobao,taobao.com,parent,alibaba,,Taobao,,
+shopping,ebay,ebay.com,own,ebay,,eBay,,
+shopping,alibaba,alibaba.com,parent,alibaba,,Alibaba.com,,
+shopping,shein,shein.com,none,,,,,
+shopping,aliexpress,aliexpress.com,parent,alibaba,,AliExpress,,
+shopping,lazada,lazada.vn,none,,,,,
+shopping,tiki,tiki.vn,none,,,,,
+games,roblox,roblox.com,own,roblox,,Roblox,,y
+games,playstation,playstation.com,own,playstation,,PlayStation,,
+games,xbox,xbox.com,own,xbox,,,,
+games,epicgames,epicgames.com,own,epicgames,,Epic Games,,y
+games,steam,store.steampowered.com,own,steam,,Steam,,y
+games,ea,ea.com,own,ea,,EA,,
+games,blizzard,blizzard.com,own,blizzard,,Battle.net,,
+games,minecraft,minecraft.net,own,mojang,,,,
+games,riot,riotgames.com,own,riot,,Riot Games,,
+games,nintendo,nintendo.com,own,nintendo,,,,
+games,garena,garena.vn,own,garena,,,,
+games,hoyoverse,hoyoverse.com,own,hoyoverse,,miHoYo,,
+games,pubg,pubg.com,own,pubg,,PUBG,,
+games,ubisoft,ubisoft.com,own,ubisoft,,Ubisoft,,
+games,gog,gog.com,own,gog,,GOG.com,,
+finance,stripe,stripe.com,own,stripe,,Stripe,,
+finance,tradingview,tradingview.com,category,,category-finance,TradingView,,
+finance,alipay,alipay.com,parent,alibaba,,Alipay,,y
+finance,paypal,paypal.com,own,paypal,,PayPal,,y
+finance,googlepay,pay.google.com,parent,google,,Google Pay,,
+finance,momo,momo.vn,none,,,,,
+finance,zalopay,zalopay.vn,none,,,,,
+finance,vnpay,vnpay.vn,none,,,,,
+crypto,binance,binance.com,own,binance,,Binance,,
+crypto,okx,okx.com,own,okx,,OKX,,
+crypto,coinbase,coinbase.com,category,,category-cryptocurrency,Coinbase,,
+crypto,coingecko,coingecko.com,category,,category-cryptocurrency,,,
+crypto,coinmarketcap,coinmarketcap.com,category,,category-cryptocurrency,CoinMarketCap,,
+crypto,bybit,bybit.com,own,bybit,,,,
+crypto,mexc,mexc.com,category,,category-cryptocurrency,,,
+crypto,bitget,bitget.com,category,,category-cryptocurrency,,,
+news,espn,espn.com,own,espn,,,,
+news,bbc,bbc.com,own,bbc,,,,
+news,nytimes,nytimes.com,own,nytimes,,New York Times,,
+news,cnn,cnn.com,own,cnn,,CNN,,
+news,googlenews,news.google.com,parent,google,,Google News,,y
+news,vnexpress,vnexpress.net,none,,,,,
+news,tuoitre,tuoitre.vn,none,,,,,
+news,dantri,dantri.com.vn,none,,,,,
+search,google,google.com,parent,google,,Google,,y
+search,wikipedia,wikipedia.org,own,wikimedia,,Wikipedia,,
+search,bing,bing.com,own,bing,,,,
+search,duckduckgo,duckduckgo.com,own,duckduckgo,,DuckDuckGo,,y
+office,gmail,mail.google.com,parent,google,,Gmail,,
+office,outlook,outlook.com,parent,microsoft,,,,
+office,m365,microsoft365.com,parent,microsoft,,,,
+office,yahoomail,mail.yahoo.com,parent,yahoo,,,,
+office,protonmail,proton.me,parent,protonmail,,Proton Mail,,
+office,slack,slack.com,own,slack,,,,
+office,canva,canva.com,own,canva,,,,
+office,notion,notion.so,own,notion,,Notion,,
+office,trello,trello.com,own,trello,,Trello,,y
+storage,gdrive,drive.google.com,parent,google,,Google Drive,,
+storage,icloud,icloud.com,own,icloud,,iCloud,,
+storage,onedrive,onedrive.live.com,own,onedrive,,,,
+storage,dropbox,dropbox.com,own,dropbox,,Dropbox,,
+storage,mega,mega.io,own,mega,,MEGA,,
+storage,wetransfer,wetransfer.com,none,,,WeTransfer,,
+storage,fshare,fshare.vn,none,,,,,
+storage,box,box.com,none,,,Box,,y
+storage,pcloud,pcloud.com,none,,,,,
+storage,protondrive,proton.me,parent,protonmail,,Proton Drive,,
+dev,aws,aws.amazon.com,own,aws,,,,
+dev,github,github.com,own,github,,GitHub,,y
+dev,stackoverflow,stackoverflow.com,own,stackexchange,,Stack Overflow,,y
+dev,npm,npmjs.com,own,npmjs,,npm,,y
+dev,pypi,pypi.org,own,python,,PyPI,,
+dev,dockerhub,hub.docker.com,own,docker,,Docker,,y
+dev,vscode,code.visualstudio.com,own,microsoft-dev,,,,
+dev,ubuntu-apt,ubuntu.com,own,ubuntu,,Ubuntu,,y
+dev,gitlab,gitlab.com,own,gitlab,,GitLab,,y
+dev,conda,anaconda.org,own,anaconda,,Anaconda,,
+dev,maven,central.sonatype.com,none,,,Apache Maven,Apache-2.0,y
+dev,goproxy,proxy.golang.org,own,golang,,Go,,y
+dev,crates,crates.io,own,rust,,Rust,CC-BY-SA-4.0,y
+dev,pytorch,pytorch.org,none,,,PyTorch,,y
+dev,nvidia,nvidia.com,own,nvidia,,NVIDIA,,
+academic,scholar,scholar.google.com,own,google-scholar,,Google Scholar,,
+academic,arxiv,arxiv.org,category,,category-scholar-!cn,arXiv,,y
+academic,researchgate,researchgate.net,category,,category-scholar-!cn,ResearchGate,,
+academic,ieee,ieeexplore.ieee.org,own,ieee,,IEEE,,y
+academic,sciencedirect,sciencedirect.com,own,sciencedirect,,Elsevier,,
+academic,springer,link.springer.com,own,springer,,,,
+academic,semanticscholar,semanticscholar.org,category,,category-scholar-!cn,Semantic Scholar,,
+academic,overleaf,overleaf.com,none,,,Overleaf,,
+academic,openreview,openreview.net,category,,category-scholar-!cn,,,
+academic,easychair,easychair.org,none,,,,,
+academic,edas,edas.info,none,,,,,
+academic,acm,dl.acm.org,category,,category-scholar-!cn,ACM,,
+academic,wiley,wiley.com,category,,category-scholar-!cn,,,
+academic,nature,nature.com,category,,category-scholar-!cn,,,
+academic,zotero,zotero.org,own,zotero,,Zotero,,
+academic,orcid,orcid.org,none,,,ORCID,,y
+music,spotify,spotify.com,own,spotify,,Spotify,,y
+music,ytmusic,music.youtube.com,own,youtube,,YouTube Music,,
+music,applemusic,music.apple.com,own,apple-music,,Apple Music,,
+music,soundcloud,soundcloud.com,own,soundcloud,,SoundCloud,,
+music,zingmp3,zingmp3.vn,none,,,,,
+music,nhaccuatui,nhaccuatui.com,none,,,,,
+meeting,zoom,zoom.us,own,zoom,,Zoom,,y
+meeting,gmeet,meet.google.com,parent,google,,Google Meet,,
+meeting,teams,teams.microsoft.com,parent,microsoft,,,,
+meeting,webex,webex.com,own,webex,,Webex,custom,y
+meeting,coursera,coursera.org,own,coursera,,Coursera,,
+meeting,udemy,udemy.com,own,udemy,,Udemy,,y
+meeting,duolingo,duolingo.com,own,duolingo,,Duolingo,,y
+meeting,khanacademy,khanacademy.org,own,khanacademy,,Khan Academy,,y
+meeting,edx,edx.org,own,edx,,edX,,
+remote,teamviewer,teamviewer.com,own,teamviewer,,TeamViewer,,
+remote,anydesk,anydesk.com,category,,category-remote-control,AnyDesk,,
+remote,chromeremote,remotedesktop.google.com,parent,google,,Google Chrome,,y
+remote,screenconnect,screenconnect.com,none,,,,,
+remote,tailscale,tailscale.com,own,tailscale,,Tailscale,,
+remote,cfwarp,cloudflare.com,parent,cloudflare,,Cloudflare,,y
+remote,nordvpn,nordvpn.com,own,nordvpn,,NordVPN,,y
+remote,protonvpn,protonvpn.com,parent,protonmail,,Proton VPN,,
+remote,expressvpn,expressvpn.com,none,,,ExpressVPN,,y
+remote,parsec,parsec.app,none,,,,,
+remote,rustdesk,rustdesk.com,category,,category-remote-control,RustDesk,,
+remote,zerotier,zerotier.com,none,,,ZeroTier,,y
+remote,ngrok,ngrok.com,own,ngrok,,ngrok,,
+remote,tor,torproject.org,own,torproject,,Tor Project,,
+gov,dichvucong,dichvucong.gov.vn,none,,,,,
+gov,vneid,vneid.gov.vn,none,,,,,
+gov,thue,thuedientu.gdt.gov.vn,none,,,,,
+gov,bhxh,baohiemxahoi.gov.vn,none,,,,,
