@@ -1,0 +1,122 @@
+name: Build site
+
+# Tests the site in full and publishes it to GitHub Pages. Runs when the site
+# changes on master and by hand. No schedule.
+#
+# Full end to end run: Chromium, Firefox and WebKit at 320 x 568, 390 x 844,
+# 768 x 1024 and 1280 x 800, light and dark.
+#
+# TODO (once registry/ exists): never publish an empty or broken build. Block
+# when the registry has no service, when the build fell back to sample data,
+# when the service count drops by more than 30% against the live
+# build-info.json (allow_shrink lets an intended drop through), or when a
+# service lacks its homepage or icon (plan 18.4). Until then the check only
+# makes sure every page was built.
+on:
+  push:
+    branches: [master]
+    paths:
+      - "src/**"
+      - "public/**"
+      - "test/**"
+      - "*.html"
+      - "package.json"
+      - "package-lock.json"
+      - "vite.config.js"
+      - "playwright.config.js"
+      - ".github/workflows/build-site.yml"
+  workflow_dispatch:
+    inputs:
+      allow_shrink:
+        description: "Publish even when the number of services drops by more than 30%"
+        type: boolean
+        required: false
+        default: false
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      # SHA-256 repository: actions/checkout cannot fetch it, so plain git.
+      - name: Check out
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: git clone --depth 1 --branch "${{ github.event.repository.default_branch }}" "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" .
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - name: Install
+        run: npm ci
+      - name: Unit tests
+        run: npx vitest run
+      - name: Build
+        run: npx vite build
+      - name: Install Chromium, Firefox and WebKit for Playwright
+        run: npx playwright install --with-deps chromium firefox webkit
+      - name: Full end to end tests
+        env:
+          CI: "true"
+          E2E_FULL: "1"
+        run: npx playwright test
+      - name: Upload the Playwright report
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-report
+          path: |
+            playwright-report/
+            test-results/
+          retention-days: 7
+          if-no-files-found: ignore
+      # Stops a broken build before the deploy, so GitHub Pages keeps the last
+      # good site. Writes dist/build-info.json for the next build to compare.
+      - name: Check the built site before publishing
+        env:
+          ALLOW_SHRINK: ${{ github.event.inputs.allow_shrink || 'false' }}
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import json, subprocess, sys
+          from datetime import datetime, timezone
+          from pathlib import Path
+          problems = []
+          for page in ("index.html", "how.html", "about.html"):
+              file = Path("dist") / page
+              if not file.exists() or file.stat().st_size == 0:
+                  problems.append(f"dist/{page} is missing or empty")
+          # TODO: registry checks (plan 18.4), see the header of this file.
+          if problems:
+              for problem in problems:
+                  print(f"::error::{problem}. Nothing is published, the live site stays as it was.")
+              sys.exit(1)
+          commit = subprocess.run(["git", "rev-parse", "HEAD"], capture_output=True, text=True).stdout.strip()
+          info = {"services": None, "generated_at": datetime.now(timezone.utc).isoformat(timespec="seconds"), "commit": commit}
+          Path("dist/build-info.json").write_text(json.dumps(info) + "\n", encoding="utf-8")
+          print("Publish check: OK")
+          PY
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: dist
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4

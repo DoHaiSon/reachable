@@ -1,0 +1,33 @@
+{
+  "name": "reachable",
+  "version": "0.1.0",
+  "description": "Check which services your network lets through, right in your browser.",
+  "type": "module",
+  "private": true,
+  "license": "GPL-3.0-or-later",
+  "author": {
+    "name": "Do Hai Son",
+    "url": "https://dohaison.github.io/"
+  },
+  "homepage": "https://dohaison.github.io/reachable/",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/DoHaiSon/reachable.git"
+  },
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview",
+    "test": "vitest run",
+    "test:e2e": "playwright test"
+  },
+  "dependencies": {
+    "lucide": "0.511.0"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.66.0",
+    "jsdom": "26.1.0",
+    "vite": "8.4.4",
+    "vitest": "5.1.2"
+  }
+}
