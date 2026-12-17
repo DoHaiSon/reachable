@@ -13,4 +13,9 @@
 - Network simulation tests: all open, blocked categories, silent drop, public DNS blocked, offline.
 - Open: VNeID login host not verified (reports unknown). No runner snapshot yet. Small categories get a low confidence label.
 
+## Next week
+
+- Phase 2: verify-hosts on the runner to set sample_ok, the VNeID app login host, build-registry, icons.
+- User checks: S4 VPN, S13 on a real phone, S14 GA Realtime.
+
 Tests: unit tests (`npm test`), smoke end to end tests (`npm run test:e2e`).
