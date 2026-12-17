@@ -1,0 +1,79 @@
+// Smoke test of the three pages: header, footer, no sideways scroll, language
+// swap in place, theme button, and no error in the console (a CSP block shows
+// up there).
+import { expect, test } from "@playwright/test";
+
+const PAGES = [["", "nav.check"], ["how.html", "nav.how"], ["about.html", "nav.about"]];
+
+/**
+ * Collect console errors and page errors while a test runs.
+ *
+ * Parameters
+ * ----------
+ * page
+ *     The Playwright page.
+ *
+ * Returns
+ * -------
+ * Array that fills with error messages.
+ */
+function watchErrors(page) {
+  const errors = [];
+  page.on("console", (message) => { if (message.type() === "error") errors.push(message.text()); });
+  page.on("pageerror", (error) => errors.push(error.message));
+  return errors;
+}
+
+for (const [path] of PAGES) {
+  test(`page /${path || "index.html"} draws the shell without errors`, async ({ page }, info) => {
+    const errors = watchErrors(page);
+    await page.goto(path);
+    await expect(page.locator("#site-header .brand")).toBeVisible();
+    await expect(page.locator("#site-footer .foot-line")).toBeVisible();
+    await expect(page.locator("#site-footer .foot-link")).toHaveCount(3);
+    await expect(page.locator("#main h1")).toBeVisible();
+    const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+    expect(overflow, "no sideways scroll").toBeLessThanOrEqual(0);
+    const phone = info.project.use.viewport.width <= 640;
+    await expect(page.locator("#tabbar")).toBeVisible({ visible: phone });
+    await expect(page.locator(".mainnav")).toBeVisible({ visible: !phone });
+    await expect(page.locator('meta[http-equiv="Content-Security-Policy"]')).toHaveCount(1);
+    expect(errors).toEqual([]);
+  });
+}
+
+test("language switches between English and Vietnamese without a reload", async ({ page }) => {
+  await page.goto("how.html");
+  await page.evaluate(() => { window.__sameDocument = true; });
+  const title = page.locator("#main h1");
+  await expect(title).toHaveText("How it works");
+  await page.locator("#lang").selectOption("vi");
+  await expect(page.locator("html")).toHaveAttribute("lang", "vi");
+  await expect(title).toHaveText("Cách hoạt động");
+  await expect(page.locator("#tabbar .tab.active, .mainnav .navlink.active").first()).toHaveText("Cách hoạt động");
+  expect(await page.evaluate(() => window.__sameDocument)).toBe(true);
+  expect(await page.evaluate(() => localStorage.getItem("reachable.lang"))).toBe("vi");
+  await page.locator("#lang").selectOption("en");
+  await expect(title).toHaveText("How it works");
+  expect(await page.evaluate(() => window.__sameDocument)).toBe(true);
+  await page.reload();
+  await expect(page.locator("html")).toHaveAttribute("lang", "en");
+});
+
+test("theme button cycles System, Light, Dark and the choice survives a reload", async ({ page }) => {
+  await page.goto("");
+  const button = page.locator(".theme-btn");
+  const root = page.locator("html");
+  await expect(button).toHaveAttribute("data-mode", "system");
+  await expect(root).not.toHaveAttribute("data-theme", /.+/);
+  await button.click();
+  await expect(root).toHaveAttribute("data-theme", "light");
+  await button.click();
+  await expect(root).toHaveAttribute("data-theme", "dark");
+  await expect(page.locator('meta[name="theme-color"]').first()).toHaveAttribute("content", "#000000");
+  await page.reload();
+  await expect(root).toHaveAttribute("data-theme", "dark");
+  await page.locator(".theme-btn").click();
+  await expect(root).not.toHaveAttribute("data-theme", /.+/);
+  expect(await page.evaluate(() => localStorage.getItem("reachable.theme"))).toBeNull();
+});

@@ -1,0 +1,23 @@
+// Tiếng Việt. Same keys and placeholders as en.js.
+export default {
+  "meta.description": "Kiểm tra mạng của bạn cho qua những dịch vụ nào, ngay trong trình duyệt.",
+  "skip": "Đến nội dung",
+  "nav.label": "Các trang",
+  "nav.check": "Kiểm tra",
+  "nav.how": "Cách hoạt động",
+  "nav.about": "Giới thiệu",
+  "lang.label": "Ngôn ngữ",
+  "theme.button": "Giao diện: {mode}",
+  "theme.system": "Theo hệ thống",
+  "theme.light": "Sáng",
+  "theme.dark": "Tối",
+  "footer.source": "Mã nguồn",
+  "footer.disclaimer": "Miễn trừ trách nhiệm",
+  "footer.top": "Lên đầu trang",
+  "check.title": "Mạng của bạn cho qua những dịch vụ nào?",
+  "check.lead": "Phần kiểm tra đang được xây dựng.",
+  "how.title": "Cách hoạt động",
+  "how.lead": "Trang này sẽ giải thích từng bước và giới hạn của phép kiểm tra.",
+  "about.title": "Giới thiệu Reachable",
+  "about.lead": "Công cụ miễn phí, mã nguồn mở của {author}. Không tài khoản, không máy chủ.",
+};

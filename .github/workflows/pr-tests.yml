@@ -1,0 +1,71 @@
+name: PR tests
+
+# Runs on pull requests to master that change the site: unit tests, a build,
+# and a Chromium-only smoke run of the end to end tests. Pull requests that
+# only touch spikes/, docs/ or Markdown files run nothing (Actions quota).
+# The full run (three browsers, four viewports) is in "Build site" on master.
+# Nothing is deployed and the token can only read.
+on:
+  pull_request:
+    branches: [master]
+    paths:
+      - "src/**"
+      - "public/**"
+      - "test/**"
+      - "*.html"
+      - "package.json"
+      - "package-lock.json"
+      - "vite.config.js"
+      - "playwright.config.js"
+      - ".github/workflows/pr-tests.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pr-tests-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      # SHA-256 repository: actions/checkout cannot fetch it, so plain git.
+      # The pull request's own head is checked out, also from a fork.
+      - name: Check out
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+        run: |
+          set -euo pipefail
+          git clone --depth 1 --no-checkout "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" .
+          git fetch --depth 1 origin "refs/pull/${PR_NUMBER}/head"
+          git checkout --detach FETCH_HEAD
+          git log --oneline -1
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - name: Install
+        run: npm ci
+      - name: Unit tests
+        run: npx vitest run
+      - name: Build
+        run: npx vite build
+      - name: Install Chromium for Playwright
+        run: npx playwright install --with-deps chromium
+      - name: Smoke end to end tests (Chromium)
+        env:
+          CI: "true"
+        run: npx playwright test
+      - name: Upload the Playwright report
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-report
+          path: |
+            playwright-report/
+            test-results/
+          retention-days: 7
+          if-no-files-found: ignore

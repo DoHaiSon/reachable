@@ -1,0 +1,23 @@
+// English, built into the page. Every other language has the same keys.
+export default {
+  "meta.description": "Check which services your network lets through, right in your browser.",
+  "skip": "Skip to content",
+  "nav.label": "Pages",
+  "nav.check": "Check",
+  "nav.how": "How it works",
+  "nav.about": "About",
+  "lang.label": "Language",
+  "theme.button": "Theme: {mode}",
+  "theme.system": "System",
+  "theme.light": "Light",
+  "theme.dark": "Dark",
+  "footer.source": "Source",
+  "footer.disclaimer": "Disclaimer",
+  "footer.top": "Back to top",
+  "check.title": "Which services does your network let through?",
+  "check.lead": "The check is being built.",
+  "how.title": "How it works",
+  "how.lead": "This page will explain each step and the limits of the check.",
+  "about.title": "About Reachable",
+  "about.lead": "A free, open source tool by {author}. No account and no server.",
+};
