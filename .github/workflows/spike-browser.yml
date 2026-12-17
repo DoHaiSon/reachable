@@ -1,0 +1,45 @@
+# Browser spikes S1 S2 S6 S7 on Playwright chromium, firefox and webkit.
+# Runs only when a pull request gets the label run-spike, never on push.
+name: spike-browser
+on:
+  pull_request:
+    types: [labeled]
+permissions:
+  contents: read
+jobs:
+  lab:
+    if: github.event.label.name == 'run-spike'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install Playwright and browsers
+        working-directory: spikes/harness
+        run: |
+          npm install --no-save --no-package-lock playwright@1.63.0
+          npx playwright install --with-deps chromium firefox webkit
+          sudo apt-get install -y libnss3-tools
+      - name: Lab network
+        run: |
+          bash spikes/harness/gen-certs.sh
+          mkdir -p ~/.pki/nssdb
+          certutil -N -d sql:$HOME/.pki/nssdb --empty-password
+          certutil -A -d sql:$HOME/.pki/nssdb -n reachable-lab -t C,, -i spikes/harness/certs/ca.crt
+          sudo NO_NSS=1 DELAY_MS=25 bash spikes/harness/setup-net.sh up
+      - name: Run lab
+        working-directory: spikes/harness
+        run: |
+          sudo "$(which node)" server.mjs --dns --expect 3 > server.log 2>&1 &
+          sleep 2
+          N=8 node run-playwright.mjs
+          sleep 2
+          cat server.log
+          node summarize.mjs | tee -a "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: spike-results
+          path: spikes/harness/results/
