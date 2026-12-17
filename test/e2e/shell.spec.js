@@ -93,8 +93,11 @@ test("right to left text mirrors the header and footer without sideways scroll",
   expect(overflow, "no sideways scroll").toBeLessThanOrEqual(0);
   const brand = await page.locator("#site-header .brand").boundingBox();
   expect(brand.x + brand.width / 2, "brand on the right").toBeGreaterThan(width / 2);
-  const first = await page.locator("#site-footer .foot-line > :first-child").boundingBox();
-  expect(first.x + first.width / 2, "footer starts on the right").toBeGreaterThan(width / 2);
+  // On phones the footer is centred, so only wider screens show a side.
+  if (width > 640) {
+    const first = await page.locator("#site-footer .foot-line > :first-child").boundingBox();
+    expect(first.x + first.width / 2, "footer starts on the right").toBeGreaterThan(width / 2);
+  }
 });
 
 test.describe("without JavaScript", () => {
