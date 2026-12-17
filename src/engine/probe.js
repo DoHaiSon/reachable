@@ -6,9 +6,10 @@
  * context object so the logic runs under unit tests with fakes.
  *
  * HTTPS: an opaque no-cors response means TCP, TLS and HTTP all passed, any
- * HTTP status counts. A failure is retried once after 300 ms with a fresh
- * address and is a failure only when both attempts fail. Plain http and port
- * 80 are never probed (spike S2).
+ * HTTP status counts. A failure (an error before the timeout) is retried once
+ * after 300 ms with a fresh address and is a failure only when both attempts
+ * fail. A timeout is not retried, a silent drop already costs up to 12 s.
+ * Plain http and port 80 are never probed (spike S2).
  */
 
 import { RETRY_DELAY_MS, hintFor, timeoutFor } from "./timing.js";
@@ -204,7 +205,8 @@ function wsAttempt(url, env) {
  * Returns
  * -------
  * A promise of a ProbeResult {host, plane, type, outcome, t_ms, attempt,
- * started_at, hint}. outcome and t_ms come from the last attempt. It rejects
+ * started_at, hint}. Only a "fail" is retried, a "timeout" stays at attempt
+ * 1. outcome and t_ms come from the last attempt. It rejects
  * with an AbortError when the run's signal fires.
  */
 export async function probeHost(target, ctx = {}) {
@@ -217,7 +219,7 @@ export async function probeHost(target, ctx = {}) {
   const startedAt = env.clock();
   let result = await timedAttempt(makeAttempt(probeUrl(target, env.random), env), timeoutMs, env);
   let attempt = 1;
-  if (result.outcome !== "ok" && ctx.retry !== false) {
+  if (result.outcome === "fail" && ctx.retry !== false) {
     await env.sleep(RETRY_DELAY_MS);
     if (env.signal && env.signal.aborted) throw abortError();
     result = await timedAttempt(makeAttempt(probeUrl(target, env.random), env), timeoutMs, env);

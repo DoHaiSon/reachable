@@ -80,11 +80,18 @@ describe("probeHost over https", () => {
     expect(result).toMatchObject({ outcome: "fail", attempt: 2, hint: "dns_silent" });
   });
 
-  it("times out, retries, and gives silent_drop", async () => {
+  it("does not retry a timeout, hint silent_drop", async () => {
     const fetchImpl = fakeFetch([{ delay: Infinity }]);
     const result = await settle(probeHost(web, { fetchImpl, now, timeoutMs: 3000 }), 7000);
+    expect(result).toMatchObject({ outcome: "timeout", attempt: 1, t_ms: 3000, hint: "silent_drop" });
+    expect(fetchImpl.calls).toHaveLength(1);
+    expect(fetchImpl.calls[0].init.signal.aborted).toBe(true);
+  });
+
+  it("retries a failure that then times out", async () => {
+    const fetchImpl = fakeFetch([{ delay: 40, ok: false }, { delay: Infinity }]);
+    const result = await settle(probeHost(web, { fetchImpl, now, timeoutMs: 3000 }), 7000);
     expect(result).toMatchObject({ outcome: "timeout", attempt: 2, t_ms: 3000, hint: "silent_drop" });
-    expect(fetchImpl.calls.every((c) => c.init.signal.aborted)).toBe(true);
   });
 
   it("derives the timeout from R0", async () => {
@@ -140,10 +147,11 @@ describe("probeHost over wss", () => {
     expect(result).toMatchObject({ outcome: "fail", attempt: 2 });
   });
 
-  it("times out and closes a silent socket", async () => {
+  it("times out once and closes a silent socket", async () => {
     const WebSocketImpl = fakeWebSocket({ delay: Infinity });
     const result = await settle(probeHost(target, { WebSocketImpl, now, timeoutMs: 3000 }), 7000);
-    expect(result).toMatchObject({ outcome: "timeout", hint: "silent_drop" });
+    expect(result).toMatchObject({ outcome: "timeout", attempt: 1, hint: "silent_drop" });
+    expect(WebSocketImpl.sockets).toHaveLength(1);
     expect(WebSocketImpl.sockets.every((s) => s.closed)).toBe(true);
   });
 });
