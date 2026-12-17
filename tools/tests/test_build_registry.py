@@ -181,9 +181,47 @@ def test_capability_hosts_must_belong_to_its_service():
 def test_capability_formula_must_use_known_steps():
     src = minimal_source()
     src["capabilities"][0]["formula"] = "auth AND web"
-    assert "unknown step 'web'" in problems_of(src)
+    assert "unknown or context step 'web'" in problems_of(src)
     src["capabilities"][0]["formula"] = "(auth"
     assert "brackets do not match" in problems_of(src)
+
+
+def test_capability_context_need_plane_and_manual_steps():
+    src = minimal_source()
+    src["services"][-1]["hosts"].append({"host": "alt.vnpublic.example", "plane": "auth"})
+    src["capabilities"][0]["steps"] = [
+        {"id": "web", "type": "https", "hosts": ["www.vnpublic.example"], "context": True},
+        {"id": "auth", "type": "https", "plane": "auth", "need": "any",
+         "hosts": ["login.vnpublic.example", "alt.vnpublic.example"]},
+        {"id": "account", "type": "manual_unknown"},
+    ]
+    src["capabilities"][0]["formula"] = "auth AND account"
+    steps = br.build(src, NOW)["capabilities"][0]["steps"]
+    assert steps[0] == {"id": "web", "type": "https", "hosts": ["www.vnpublic.example"], "context": True}
+    assert steps[1]["need"] == "any" and steps[1]["plane"] == "auth"
+    assert steps[2] == {"id": "account", "type": "manual_unknown", "hosts": []}
+
+
+def test_capability_formula_cannot_use_a_context_step_or_not():
+    src = minimal_source()
+    src["capabilities"][0]["steps"].append({"id": "web", "type": "https", "hosts": ["www.vnpublic.example"],
+                                            "context": True})
+    src["capabilities"][0]["formula"] = "auth AND web"
+    assert "unknown or context step 'web'" in problems_of(src)
+    src["capabilities"][0]["formula"] = "NOT auth"
+    assert "unknown or context step 'NOT'" in problems_of(src)
+
+
+def test_capability_bad_step_fields_fail():
+    src = minimal_source()
+    step = src["capabilities"][0]["steps"][0]
+    step.update(need="most", plane="voice", type="ping")
+    text = problems_of(src)
+    for message in ("need must be all or any", "plane must be one of", "type must be one of"):
+        assert message in text
+    src = minimal_source()
+    src["capabilities"][0]["steps"][0]["context"] = True
+    assert "needs a step that is not context" in problems_of(src)
 
 
 def test_capability_unknown_service_fails():
@@ -235,6 +273,8 @@ def test_repository_registry_is_valid_and_up_to_date():
     assert len(reg["services"]) == 181
     vn = [s for s in reg["services"] if s["category"] == "vn_public"]
     assert vn[0]["id"] == "vneid" and vn[0]["geo_restricted"] == "VN"
-    assert any(c["id"] == "vneid_login" for c in reg["capabilities"])
+    login = next(c for c in reg["capabilities"] if c["id"] == "vneid_login")
+    assert login["formula"] == "auth"
+    assert [(st["id"], st.get("context", False)) for st in login["steps"]] == [("web", True), ("auth", False)]
     with open(br.OUTPUT, encoding="utf-8") as handle:
         assert br.same_content(json.load(handle), reg), "run python3 tools/build_registry.py"

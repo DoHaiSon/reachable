@@ -80,8 +80,12 @@ export function registryProblems(data) {
     if (!services.has(c.service)) problems.push(`capability ${id}: unknown service ${c.service}`);
     if (!Array.isArray(c.steps) || c.steps.length === 0) { problems.push(`capability ${id}: no steps`); continue; }
     for (const step of c.steps) {
-      if (!step || !isText(step.id) || !Array.isArray(step.hosts)) { problems.push(`capability ${id}: bad step`); continue; }
-      for (const host of step.hosts) {
+      if (!step || !isText(step.id) || !isText(step.type)) { problems.push(`capability ${id}: bad step`); continue; }
+      if (step.type !== "manual_unknown" && (!Array.isArray(step.hosts) || step.hosts.length === 0)) {
+        problems.push(`capability ${id}: step ${step.id} has no hosts`);
+        continue;
+      }
+      for (const host of step.hosts || []) {
         if (hostService.get(host) !== c.service) problems.push(`capability ${id}: host ${host} is not a host of ${c.service}`);
       }
     }

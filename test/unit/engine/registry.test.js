@@ -64,6 +64,17 @@ describe("registryProblems", () => {
     expect(REAL.categories).toHaveLength(18);
   });
 
+  it("accepts context, need and manual steps, rejects a probe step without hosts", () => {
+    const data = sample();
+    data.hosts.push({ host: "v.example", service: "v", plane: "web", role: "primary", sample_ok: false, path: null });
+    data.capabilities[0].steps.unshift({ id: "web", type: "https", hosts: ["v.example"], context: true });
+    data.capabilities[0].steps.push({ id: "account", type: "manual_unknown", hosts: [] });
+    data.capabilities[0].steps[1].need = "any";
+    expect(registryProblems(data)).toEqual([]);
+    data.capabilities[0].steps[1].hosts = [];
+    expect(registryProblems(data)).toContain("capability v_login: step auth has no hosts");
+  });
+
   it("rejects things that are not a registry", () => {
     expect(registryProblems(null)).toEqual(["registry is not an object"]);
     expect(registryProblems([])).toEqual(["registry is not an object"]);
