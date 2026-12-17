@@ -15,7 +15,10 @@ jobs:
       run:
         working-directory: spikes
     steps:
-      - uses: actions/checkout@v4
+      # actions/checkout fails on this SHA-256 repo, so clone the branch.
+      - name: Clone
+        working-directory: .
+        run: git clone --depth 1 --branch "${{ github.head_ref }}" "https://github.com/${{ github.repository }}" .
       - uses: actions/setup-node@v4
         with:
           node-version: 22
