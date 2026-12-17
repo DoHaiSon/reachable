@@ -4,13 +4,14 @@
  * Each category has an unknown blocked rate with a Beta(1, 1) prior. The unit
  * of sampling is an owner cluster: services of one owner in one category share
  * a fate, so they count once. A cluster is blocked only if every tested service
- * in it is blocked. Quick mode samples clusters until the 90% interval is narrow
- * enough or the time budget runs out. Full mode tests every service of the
- * chosen categories. The probe itself is injected, so this file has no network
+ * in it is blocked. Categories take turns (round robin, fewest probes in flight
+ * first) so each one advances.
+ * Quick mode samples clusters until the 90% interval is narrow enough or the
+ * time budget runs out. Full mode tests every service of the chosen categories. The probe itself is injected, so this file has no network
  * or DOM code.
  */
 
-import { betaInterval, betaVariance } from "./stats.js";
+import { betaInterval } from "./stats.js";
 
 /** Default tuning, from plan sections 7.3 and 7.4. */
 export const DEFAULTS = {
@@ -19,7 +20,6 @@ export const DEFAULTS = {
   minClusters: 4,
   blockedAbove: 0.7,
   openBelow: 0.3,
-  stratumWeights: [1, 0.75, 0.5],
   window: 8,
   jump: 0.5,
 };
@@ -101,6 +101,34 @@ export function categoryLabel(lo, hi, n, enough, tuning = DEFAULTS) {
  */
 export function stopRuleMet(lo, hi, n, tuning = DEFAULTS) {
   return n >= tuning.minClusters && hi - lo <= tuning.stopWidth + 1e-12;
+}
+
+/**
+ * Whether sampling of a category may stop (plan 7.3, with the master's rule
+ * for unanimous results).
+ *
+ * While every counted cluster agrees, sampling goes on past the width rule
+ * until the label is decisive, so all blocked or all open never ends "mixed".
+ *
+ * Parameters
+ * ----------
+ * n
+ *     Number of clusters that counted.
+ * k
+ *     Number of those clusters that are blocked.
+ * tuning
+ *     Object with level, stopWidth, minClusters, blockedAbove and openBelow.
+ *
+ * Returns
+ * -------
+ * True when the category needs no more clusters.
+ */
+export function shouldStop(n, k, tuning = DEFAULTS) {
+  const { lo, hi } = betaInterval(1 + k, 1 + n - k, tuning.level);
+  if (!stopRuleMet(lo, hi, n, tuning)) return false;
+  const unanimous = n > 0 && (k === 0 || k === n);
+  if (!unanimous) return true;
+  return lo > tuning.blockedAbove || hi < tuning.openBelow;
 }
 
 /**
@@ -204,8 +232,8 @@ export function buildClusters(services, hostsByService) {
  *         optionally with failed, which overrides congestionFailure.
  *     mode: "quick" (sampling within the budget) or "full" (every service).
  *     categories: category ids to run, all registry categories by default.
- *     budgetMs: time budget of quick mode, 25000 by default.
- *     maxConcurrency: starting and highest number of probes in flight, 8 by default.
+ *     budgetMs: time budget of quick mode, 30000 by default.
+ *     maxConcurrency: starting and highest number of probes in flight, 12 by default.
  *     now: clock in milliseconds, Date.now by default.
  *     onUpdate: function(state, event) called when a category changes; state is a
  *         CategoryState and event is {serviceId, result} or null when the run ends.
@@ -223,8 +251,8 @@ export function createRun(options) {
     probeService,
     mode = "quick",
     categories,
-    budgetMs = 25000,
-    maxConcurrency = 8,
+    budgetMs = 30000,
+    maxConcurrency = 12,
     now = () => Date.now(),
     onUpdate = () => {},
     setTimer = (fn, ms) => setTimeout(fn, ms),
@@ -260,6 +288,7 @@ export function createRun(options) {
   const busyHosts = new Set();
   const serviceResults = {};
   let inFlight = 0;
+  let turn = 0;
   let running = false;
   let finished = false;
   let startedAt = 0;
@@ -379,8 +408,9 @@ export function createRun(options) {
   /**
    * Whether the probes in flight are likely to meet the stop rule by themselves.
    *
-   * Each pending probe is taken as one more cluster at the current mean, so a
-   * category does not get more probes than it probably needs.
+   * Each pending probe is taken as one more cluster at the current mean (or
+   * agreeing, while the results are unanimous), so a category does not get
+   * more probes than it probably needs.
    *
    * Parameters
    * ----------
@@ -394,35 +424,15 @@ export function createRun(options) {
   function settledByPending(cat) {
     if (!cat.pending) return false;
     const { n, k } = counts(cat);
+    const projectedN = n + cat.pending;
+    if (n > 0 && (k === 0 || k === n)) {
+      // Unanimous so far: assume the pending clusters agree too.
+      return shouldStop(projectedN, k === 0 ? 0 : projectedN, tuning);
+    }
     const mean = (1 + k) / (2 + n);
     const projectedK = k + cat.pending * mean;
-    const projectedN = n + cat.pending;
     const { lo, hi } = betaInterval(1 + projectedK, 1 + projectedN - projectedK, tuning.level);
     return stopRuleMet(lo, hi, projectedN, tuning);
-  }
-
-  /**
-   * Priority of the next probe in a category: posterior variance times the
-   * popularity weight of the cluster. Probes in flight count as observations
-   * at the current mean, so one category does not take every slot.
-   *
-   * Parameters
-   * ----------
-   * cat
-   *     Internal category record.
-   * cluster
-   *     Candidate cluster.
-   *
-   * Returns
-   * -------
-   * Priority, higher first.
-   */
-  function priority(cat, cluster) {
-    const { n, k } = counts(cat);
-    const mean = (1 + k) / (2 + n);
-    const a = 1 + k + cat.pending * mean;
-    const b = 1 + n - k + cat.pending * (1 - mean);
-    return betaVariance(a, b) * tuning.stratumWeights[cluster.stratum];
   }
 
   /**
@@ -437,8 +447,7 @@ export function createRun(options) {
     for (const cat of cats) {
       if (cat.done) continue;
       const { n, k } = counts(cat);
-      const { lo, hi } = betaInterval(1 + k, 1 + n - k, tuning.level);
-      if (!full && stopRuleMet(lo, hi, n, tuning)) {
+      if (!full && shouldStop(n, k, tuning)) {
         cat.done = true;
         cat.stoppedByRule = true;
       } else if (cat.pending === 0 && !candidates(cat).length) {
@@ -506,6 +515,33 @@ export function createRun(options) {
   }
 
   /**
+   * Next probe, taking categories in turn so each one advances.
+   *
+   * The category with the fewest probes in flight goes first, ties in round
+   * robin order, so slow (blocked) categories cannot hold every slot.
+   *
+   * Returns
+   * -------
+   * Object with cat, cluster and member, or null when nothing may start now
+   * (all done, or every candidate waits for a busy host).
+   */
+  function nextProbe() {
+    const order = cats
+      .map((cat, index) => ({ cat, index, distance: (index - turn + cats.length) % cats.length }))
+      .filter(({ cat }) => !cat.done)
+      .sort((x, y) => x.cat.pending - y.cat.pending || x.distance - y.distance);
+    for (const { cat, index } of order) {
+      for (const cluster of candidates(cat)) {
+        const member = untested(cluster).find((item) => item.hosts.every((host) => !busyHosts.has(host)));
+        if (!member) continue;
+        turn = index + 1;
+        return { cat, cluster, member };
+      }
+    }
+    return null;
+  }
+
+  /**
    * Start as many probes as the limits allow, then end the run if nothing is left.
    *
    * Returns
@@ -519,19 +555,9 @@ export function createRun(options) {
       return;
     }
     while (inFlight < control.limit()) {
-      let best = null;
-      for (const cat of cats) {
-        if (cat.done) continue;
-        for (const cluster of candidates(cat)) {
-          const member = untested(cluster).find((item) => item.hosts.every((host) => !busyHosts.has(host)));
-          if (!member) continue;
-          const score = priority(cat, cluster);
-          if (!best || score > best.score) best = { cat, cluster, member, score };
-          break;
-        }
-      }
-      if (!best) break;
-      launch(best.cat, best.cluster, best.member);
+      const pick = nextProbe();
+      if (!pick) break;
+      launch(pick.cat, pick.cluster, pick.member);
     }
     if (inFlight === 0 && cats.every((cat) => cat.done)) finish("complete");
   }
