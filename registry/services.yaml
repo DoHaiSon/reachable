@@ -1,0 +1,428 @@
+# Reachable service registry, source of public/registry/registry.json.
+# Build: python3 tools/build_registry.py
+#
+# Order: plan section 17. Within a category, services are listed from most to least popular
+# and popularity_rank must follow that order (1, 2, 3, ...).
+#
+# Host fields: host, plane (web | auth | api | data | realtime), role (primary | cdn | api,
+# default from the plane), sample_ok (true only after a live check from a network), path,
+# note (kept here, not built).
+# owner groups services that share one company's infrastructure (default: the service id).
+#
+# sample_ok is false everywhere: the build container cannot reach these hosts, so none is
+# network checked yet. Host domains were matched to the service's v2fly list where one exists
+# (v2fly/domain-list-community 345470d). Vietnamese services have no v2fly list.
+
+version: 1
+
+categories: [social, messaging, ai, video, shopping, games, finance, crypto, news, search,
+             office, storage, dev, academic, music, meetings, remote, vn_public]
+
+services:
+  # social
+  - {id: facebook, name: Facebook, category: social, owner: meta, popularity_rank: 1, homepage: "https://www.facebook.com/",
+     hosts: [{host: www.facebook.com, plane: web}, {host: static.xx.fbcdn.net, plane: data}]}
+  - {id: instagram, name: Instagram, category: social, owner: meta, popularity_rank: 2, homepage: "https://www.instagram.com/",
+     hosts: [{host: www.instagram.com, plane: web}, {host: i.instagram.com, plane: api}]}
+  - {id: tiktok, name: TikTok, category: social, owner: bytedance, popularity_rank: 3, homepage: "https://www.tiktok.com/",
+     hosts: [{host: www.tiktok.com, plane: web}]}
+  - {id: snapchat, name: Snapchat, category: social, popularity_rank: 4, homepage: "https://www.snapchat.com/",
+     hosts: [{host: www.snapchat.com, plane: web}, {host: accounts.snapchat.com, plane: auth}]}
+  - {id: linkedin, name: LinkedIn, category: social, popularity_rank: 5, homepage: "https://www.linkedin.com/",
+     hosts: [{host: www.linkedin.com, plane: web}, {host: static.licdn.com, plane: data}]}
+  - {id: x, name: X, category: social, owner: x, popularity_rank: 6, homepage: "https://x.com/",
+     hosts: [{host: x.com, plane: web}, {host: api.x.com, plane: api}, {host: abs.twimg.com, plane: data}]}
+  - {id: discord, name: Discord, category: social, popularity_rank: 7, homepage: "https://discord.com/",
+     hosts: [{host: discord.com, plane: web}, {host: gateway.discord.gg, plane: realtime}, {host: cdn.discordapp.com, plane: data}]}
+  - {id: pinterest, name: Pinterest, category: social, popularity_rank: 8, homepage: "https://www.pinterest.com/",
+     hosts: [{host: www.pinterest.com, plane: web}, {host: i.pinimg.com, plane: data}]}
+  - {id: reddit, name: Reddit, category: social, popularity_rank: 9, homepage: "https://www.reddit.com/",
+     hosts: [{host: www.reddit.com, plane: web}, {host: www.redditstatic.com, plane: data}]}
+  - {id: tumblr, name: Tumblr, category: social, popularity_rank: 10, homepage: "https://www.tumblr.com/",
+     hosts: [{host: www.tumblr.com, plane: web}]}
+  - {id: mastodon, name: Mastodon, category: social, popularity_rank: 11, homepage: "https://joinmastodon.org/",
+     hosts: [{host: joinmastodon.org, plane: web}, {host: mastodon.social, plane: web}]}
+  - {id: bluesky, name: Bluesky, category: social, popularity_rank: 12, homepage: "https://bsky.app/",
+     hosts: [{host: bsky.app, plane: web}, {host: bsky.social, plane: auth}, {host: public.api.bsky.app, plane: api}]}
+  - {id: threads, name: Threads, category: social, owner: meta, popularity_rank: 13, homepage: "https://www.threads.com/",
+     hosts: [{host: www.threads.com, plane: web}]}
+
+  # messaging
+  - {id: whatsapp, name: WhatsApp, category: messaging, owner: meta, popularity_rank: 1, homepage: "https://www.whatsapp.com/",
+     hosts: [{host: www.whatsapp.com, plane: web}, {host: web.whatsapp.com, plane: web}]}
+  - {id: telegram, name: Telegram, category: messaging, popularity_rank: 2, homepage: "https://telegram.org/",
+     hosts: [{host: telegram.org, plane: web}, {host: web.telegram.org, plane: web}]}
+  - {id: viber, name: Viber, category: messaging, popularity_rank: 3, homepage: "https://www.viber.com/",
+     hosts: [{host: www.viber.com, plane: web}]}
+  - {id: signal, name: Signal, category: messaging, popularity_rank: 4, homepage: "https://signal.org/",
+     hosts: [{host: signal.org, plane: web}, {host: chat.signal.org, plane: api}]}
+  - {id: wechat, name: WeChat, category: messaging, owner: tencent, popularity_rank: 5, homepage: "https://www.wechat.com/",
+     hosts: [{host: www.wechat.com, plane: web}, {host: web.wechat.com, plane: web}]}
+  - {id: line, name: LINE, category: messaging, popularity_rank: 6, homepage: "https://line.me/",
+     hosts: [{host: line.me, plane: web}]}
+  - {id: messenger, name: Messenger, category: messaging, owner: meta, popularity_rank: 7, homepage: "https://www.messenger.com/",
+     hosts: [{host: www.messenger.com, plane: web}]}
+  - {id: zalo, name: Zalo, category: messaging, owner: vng, popularity_rank: 8, homepage: "https://zalo.me/",
+     hosts: [{host: zalo.me, plane: web}, {host: chat.zalo.me, plane: web}, {host: id.zalo.me, plane: auth}]}
+
+  # ai
+  - {id: openai, name: ChatGPT, category: ai, popularity_rank: 1, homepage: "https://chatgpt.com/",
+     hosts: [{host: chatgpt.com, plane: web}, {host: auth.openai.com, plane: auth}, {host: api.openai.com, plane: api}, {host: cdn.oaistatic.com, plane: data}]}
+  - {id: claude, name: Claude, category: ai, popularity_rank: 2, homepage: "https://claude.ai/",
+     hosts: [{host: claude.ai, plane: web}, {host: api.anthropic.com, plane: api}]}
+  - {id: perplexity, name: Perplexity, category: ai, popularity_rank: 3, homepage: "https://www.perplexity.ai/",
+     hosts: [{host: www.perplexity.ai, plane: web}]}
+  - {id: gemini, name: Gemini, category: ai, owner: google, popularity_rank: 4, homepage: "https://gemini.google.com/",
+     hosts: [{host: gemini.google.com, plane: web}, {host: generativelanguage.googleapis.com, plane: api}]}
+  - {id: characterai, name: Character.AI, category: ai, popularity_rank: 5, homepage: "https://character.ai/",
+     hosts: [{host: character.ai, plane: web}]}
+  - {id: github-copilot, name: GitHub Copilot, category: ai, owner: github, popularity_rank: 6, homepage: "https://github.com/features/copilot",
+     hosts: [{host: api.githubcopilot.com, plane: api}]}
+  - {id: windsurf, name: Windsurf, category: ai, popularity_rank: 7, homepage: "https://windsurf.com/",
+     hosts: [{host: windsurf.com, plane: web}]}
+  - {id: grok, name: Grok, category: ai, owner: x, popularity_rank: 8, homepage: "https://grok.com/",
+     hosts: [{host: grok.com, plane: web}]}
+  - {id: deepseek, name: DeepSeek, category: ai, popularity_rank: 9, homepage: "https://www.deepseek.com/",
+     hosts: [{host: www.deepseek.com, plane: web}, {host: chat.deepseek.com, plane: web}, {host: api.deepseek.com, plane: api}]}
+  - {id: huggingface, name: Hugging Face, category: ai, popularity_rank: 10, homepage: "https://huggingface.co/",
+     hosts: [{host: huggingface.co, plane: web}, {host: cdn-lfs.huggingface.co, plane: data}]}
+  - {id: ms-copilot, name: Microsoft Copilot, category: ai, owner: microsoft, popularity_rank: 11, homepage: "https://copilot.microsoft.com/",
+     hosts: [{host: copilot.microsoft.com, plane: web}]}
+  - {id: mistral, name: Mistral, category: ai, popularity_rank: 12, homepage: "https://mistral.ai/",
+     hosts: [{host: mistral.ai, plane: web}, {host: chat.mistral.ai, plane: web}, {host: api.mistral.ai, plane: api}]}
+  - {id: openrouter, name: OpenRouter, category: ai, popularity_rank: 13, homepage: "https://openrouter.ai/",
+     hosts: [{host: openrouter.ai, plane: web}]}
+
+  # video
+  - {id: youtube, name: YouTube, category: video, owner: google, popularity_rank: 1, homepage: "https://www.youtube.com/",
+     hosts: [{host: www.youtube.com, plane: web}, {host: youtubei.googleapis.com, plane: api}, {host: i.ytimg.com, plane: data}]}
+  - {id: netflix, name: Netflix, category: video, popularity_rank: 2, homepage: "https://www.netflix.com/",
+     hosts: [{host: www.netflix.com, plane: web}, {host: assets.nflxext.com, plane: data}]}
+  - {id: twitch, name: Twitch, category: video, owner: amazon, popularity_rank: 3, homepage: "https://www.twitch.tv/",
+     hosts: [{host: www.twitch.tv, plane: web}, {host: gql.twitch.tv, plane: api}, {host: static.twitchcdn.net, plane: data}]}
+  - {id: disneyplus, name: Disney+, category: video, owner: disney, popularity_rank: 4, homepage: "https://www.disneyplus.com/",
+     hosts: [{host: www.disneyplus.com, plane: web}]}
+  - {id: primevideo, name: Prime Video, category: video, owner: amazon, popularity_rank: 5, homepage: "https://www.primevideo.com/",
+     hosts: [{host: www.primevideo.com, plane: web}]}
+  - {id: vimeo, name: Vimeo, category: video, popularity_rank: 6, homepage: "https://vimeo.com/",
+     hosts: [{host: vimeo.com, plane: web}, {host: player.vimeo.com, plane: data}]}
+  - {id: hbomax, name: HBO Max, category: video, popularity_rank: 7, homepage: "https://www.hbomax.com/",
+     hosts: [{host: www.hbomax.com, plane: web}]}
+  - {id: dailymotion, name: Dailymotion, category: video, popularity_rank: 8, homepage: "https://www.dailymotion.com/",
+     hosts: [{host: www.dailymotion.com, plane: web}]}
+  - {id: fptplay, name: FPT Play, category: video, popularity_rank: 9, homepage: "https://fptplay.vn/",
+     hosts: [{host: fptplay.vn, plane: web}]}
+  - {id: vieon, name: VieON, category: video, popularity_rank: 10, homepage: "https://vieon.vn/",
+     hosts: [{host: vieon.vn, plane: web}]}
+  - {id: tv360, name: TV360, category: video, popularity_rank: 11, homepage: "https://tv360.vn/",
+     hosts: [{host: tv360.vn, plane: web}]}
+
+  # shopping
+  - {id: amazon, name: Amazon, category: shopping, owner: amazon, popularity_rank: 1, homepage: "https://www.amazon.com/",
+     hosts: [{host: www.amazon.com, plane: web}, {host: m.media-amazon.com, plane: data}]}
+  - {id: shopee, name: Shopee, category: shopping, owner: sea, popularity_rank: 2, homepage: "https://shopee.vn/",
+     hosts: [{host: shopee.vn, plane: web}]}
+  - {id: temu, name: Temu, category: shopping, popularity_rank: 3, homepage: "https://www.temu.com/",
+     hosts: [{host: www.temu.com, plane: web}]}
+  - {id: taobao, name: Taobao, category: shopping, owner: alibaba, popularity_rank: 4, homepage: "https://www.taobao.com/",
+     hosts: [{host: www.taobao.com, plane: web}]}
+  - {id: ebay, name: eBay, category: shopping, popularity_rank: 5, homepage: "https://www.ebay.com/",
+     hosts: [{host: www.ebay.com, plane: web}, {host: ir.ebaystatic.com, plane: data}]}
+  - {id: alibaba, name: Alibaba, category: shopping, owner: alibaba, popularity_rank: 6, homepage: "https://www.alibaba.com/",
+     hosts: [{host: www.alibaba.com, plane: web}]}
+  - {id: shein, name: SHEIN, category: shopping, popularity_rank: 7, homepage: "https://www.shein.com/",
+     hosts: [{host: www.shein.com, plane: web}]}
+  - {id: aliexpress, name: AliExpress, category: shopping, owner: alibaba, popularity_rank: 8, homepage: "https://www.aliexpress.com/",
+     hosts: [{host: www.aliexpress.com, plane: web}]}
+  - {id: lazada, name: Lazada, category: shopping, owner: alibaba, popularity_rank: 9, homepage: "https://www.lazada.vn/",
+     hosts: [{host: www.lazada.vn, plane: web}]}
+  - {id: tiki, name: Tiki, category: shopping, popularity_rank: 10, homepage: "https://tiki.vn/",
+     hosts: [{host: tiki.vn, plane: web}]}
+
+  # games
+  - {id: roblox, name: Roblox, category: games, popularity_rank: 1, homepage: "https://www.roblox.com/",
+     hosts: [{host: www.roblox.com, plane: web}, {host: auth.roblox.com, plane: auth}, {host: apis.roblox.com, plane: api}]}
+  - {id: playstation, name: PlayStation, category: games, popularity_rank: 2, homepage: "https://www.playstation.com/",
+     hosts: [{host: www.playstation.com, plane: web}, {host: store.playstation.com, plane: web}, {host: my.account.sony.com, plane: auth}]}
+  - {id: xbox, name: Xbox, category: games, owner: microsoft, popularity_rank: 3, homepage: "https://www.xbox.com/",
+     hosts: [{host: www.xbox.com, plane: web}]}
+  - {id: epicgames, name: Epic Games and Fortnite, category: games, popularity_rank: 4, homepage: "https://www.epicgames.com/",
+     hosts: [{host: www.epicgames.com, plane: web}, {host: store.epicgames.com, plane: web}]}
+  - {id: steam, name: Steam, category: games, owner: valve, popularity_rank: 5, homepage: "https://store.steampowered.com/",
+     hosts: [{host: store.steampowered.com, plane: web}, {host: steamcommunity.com, plane: web}, {host: api.steampowered.com, plane: api}]}
+  - {id: ea, name: EA and FC, category: games, popularity_rank: 6, homepage: "https://www.ea.com/",
+     hosts: [{host: www.ea.com, plane: web}]}
+  - {id: blizzard, name: Blizzard and Battle.net, category: games, popularity_rank: 7, homepage: "https://www.blizzard.com/",
+     hosts: [{host: www.blizzard.com, plane: web}, {host: account.battle.net, plane: auth}]}
+  - {id: minecraft, name: Minecraft, category: games, owner: microsoft, popularity_rank: 8, homepage: "https://www.minecraft.net/",
+     hosts: [{host: www.minecraft.net, plane: web}]}
+  - {id: riot, name: Riot Games and League of Legends, category: games, popularity_rank: 9, homepage: "https://www.riotgames.com/",
+     hosts: [{host: www.riotgames.com, plane: web}, {host: auth.riotgames.com, plane: auth}]}
+  - {id: nintendo, name: Nintendo, category: games, popularity_rank: 10, homepage: "https://www.nintendo.com/",
+     hosts: [{host: www.nintendo.com, plane: web}, {host: accounts.nintendo.com, plane: auth}]}
+  - {id: garena, name: Garena, category: games, owner: sea, popularity_rank: 11, homepage: "https://garena.vn/",
+     hosts: [{host: garena.vn, plane: web}]}
+  - {id: hoyoverse, name: HoYoverse, category: games, popularity_rank: 12, homepage: "https://www.hoyoverse.com/",
+     hosts: [{host: www.hoyoverse.com, plane: web}]}
+  - {id: pubg, name: PUBG, category: games, popularity_rank: 13, homepage: "https://pubg.com/",
+     hosts: [{host: pubg.com, plane: web}]}
+  - {id: ubisoft, name: Ubisoft, category: games, popularity_rank: 14, homepage: "https://www.ubisoft.com/",
+     hosts: [{host: www.ubisoft.com, plane: web}]}
+  - {id: gog, name: GOG, category: games, popularity_rank: 15, homepage: "https://www.gog.com/",
+     hosts: [{host: www.gog.com, plane: web}]}
+
+  # finance
+  - {id: stripe, name: Stripe, category: finance, popularity_rank: 1, homepage: "https://stripe.com/",
+     hosts: [{host: stripe.com, plane: web}, {host: api.stripe.com, plane: api}, {host: js.stripe.com, plane: data}]}
+  - {id: tradingview, name: TradingView, category: finance, popularity_rank: 2, homepage: "https://www.tradingview.com/",
+     hosts: [{host: www.tradingview.com, plane: web}]}
+  - {id: alipay, name: Alipay, category: finance, owner: antgroup, popularity_rank: 3, homepage: "https://www.alipay.com/",
+     hosts: [{host: www.alipay.com, plane: web}]}
+  - {id: paypal, name: PayPal, category: finance, popularity_rank: 4, homepage: "https://www.paypal.com/",
+     hosts: [{host: www.paypal.com, plane: web}]}
+  - {id: googlepay, name: Google Pay, category: finance, owner: google, popularity_rank: 5, homepage: "https://pay.google.com/",
+     hosts: [{host: pay.google.com, plane: web}]}
+  - {id: momo, name: MoMo, category: finance, popularity_rank: 6, homepage: "https://www.momo.vn/",
+     hosts: [{host: www.momo.vn, plane: web}]}
+  - {id: zalopay, name: ZaloPay, category: finance, owner: vng, popularity_rank: 7, homepage: "https://zalopay.vn/",
+     hosts: [{host: zalopay.vn, plane: web}]}
+  - {id: vnpay, name: VNPay, category: finance, popularity_rank: 8, homepage: "https://vnpay.vn/",
+     hosts: [{host: vnpay.vn, plane: web}]}
+
+  # crypto
+  - {id: binance, name: Binance, category: crypto, popularity_rank: 1, homepage: "https://www.binance.com/",
+     hosts: [{host: www.binance.com, plane: web}, {host: api.binance.com, plane: api}]}
+  - {id: okx, name: OKX, category: crypto, popularity_rank: 2, homepage: "https://www.okx.com/",
+     hosts: [{host: www.okx.com, plane: web}]}
+  - {id: coinbase, name: Coinbase, category: crypto, popularity_rank: 3, homepage: "https://www.coinbase.com/",
+     hosts: [{host: www.coinbase.com, plane: web}, {host: api.coinbase.com, plane: api}]}
+  - {id: coingecko, name: CoinGecko, category: crypto, popularity_rank: 4, homepage: "https://www.coingecko.com/",
+     hosts: [{host: www.coingecko.com, plane: web}, {host: api.coingecko.com, plane: api}]}
+  - {id: coinmarketcap, name: CoinMarketCap, category: crypto, popularity_rank: 5, homepage: "https://coinmarketcap.com/",
+     hosts: [{host: coinmarketcap.com, plane: web}]}
+  - {id: bybit, name: Bybit, category: crypto, popularity_rank: 6, homepage: "https://www.bybit.com/",
+     hosts: [{host: www.bybit.com, plane: web}]}
+  - {id: mexc, name: MEXC, category: crypto, popularity_rank: 7, homepage: "https://www.mexc.com/",
+     hosts: [{host: www.mexc.com, plane: web}]}
+  - {id: bitget, name: Bitget, category: crypto, popularity_rank: 8, homepage: "https://www.bitget.com/",
+     hosts: [{host: www.bitget.com, plane: web}]}
+
+  # news
+  - {id: espn, name: ESPN, category: news, owner: disney, popularity_rank: 1, homepage: "https://www.espn.com/",
+     hosts: [{host: www.espn.com, plane: web}]}
+  - {id: bbc, name: BBC, category: news, popularity_rank: 2, homepage: "https://www.bbc.com/",
+     hosts: [{host: www.bbc.com, plane: web}]}
+  - {id: nytimes, name: The New York Times, category: news, popularity_rank: 3, homepage: "https://www.nytimes.com/",
+     hosts: [{host: www.nytimes.com, plane: web}]}
+  - {id: cnn, name: CNN, category: news, popularity_rank: 4, homepage: "https://www.cnn.com/",
+     hosts: [{host: www.cnn.com, plane: web}]}
+  - {id: googlenews, name: Google News, category: news, owner: google, popularity_rank: 5, homepage: "https://news.google.com/",
+     hosts: [{host: news.google.com, plane: web}]}
+  - {id: vnexpress, name: VnExpress, category: news, popularity_rank: 6, homepage: "https://vnexpress.net/",
+     hosts: [{host: vnexpress.net, plane: web}]}
+  - {id: tuoitre, name: Tuổi Trẻ, category: news, popularity_rank: 7, homepage: "https://tuoitre.vn/",
+     hosts: [{host: tuoitre.vn, plane: web}]}
+  - {id: dantri, name: Dân trí, category: news, popularity_rank: 8, homepage: "https://dantri.com.vn/",
+     hosts: [{host: dantri.com.vn, plane: web}]}
+
+  # search
+  - {id: google, name: Google, category: search, owner: google, popularity_rank: 1, homepage: "https://www.google.com/",
+     hosts: [{host: www.google.com, plane: web}, {host: accounts.google.com, plane: auth}, {host: www.gstatic.com, plane: data}]}
+  - {id: wikipedia, name: Wikipedia, category: search, popularity_rank: 2, homepage: "https://www.wikipedia.org/",
+     hosts: [{host: www.wikipedia.org, plane: web}, {host: en.wikipedia.org, plane: web}, {host: upload.wikimedia.org, plane: data}]}
+  - {id: bing, name: Bing, category: search, owner: microsoft, popularity_rank: 3, homepage: "https://www.bing.com/",
+     hosts: [{host: www.bing.com, plane: web}]}
+  - {id: duckduckgo, name: DuckDuckGo, category: search, popularity_rank: 4, homepage: "https://duckduckgo.com/",
+     hosts: [{host: duckduckgo.com, plane: web}]}
+
+  # office
+  - {id: gmail, name: Gmail, category: office, owner: google, popularity_rank: 1, homepage: "https://mail.google.com/",
+     hosts: [{host: mail.google.com, plane: web}]}
+  - {id: outlook, name: Outlook, category: office, owner: microsoft, popularity_rank: 2, homepage: "https://outlook.live.com/",
+     hosts: [{host: outlook.live.com, plane: web}, {host: login.live.com, plane: auth}]}
+  - {id: m365, name: Microsoft 365, category: office, owner: microsoft, popularity_rank: 3, homepage: "https://www.microsoft365.com/",
+     hosts: [{host: www.microsoft365.com, plane: web}, {host: login.microsoftonline.com, plane: auth}]}
+  - {id: yahoomail, name: Yahoo Mail, category: office, popularity_rank: 4, homepage: "https://mail.yahoo.com/",
+     hosts: [{host: mail.yahoo.com, plane: web}, {host: login.yahoo.com, plane: auth}]}
+  - {id: protonmail, name: Proton Mail, category: office, owner: proton, popularity_rank: 5, homepage: "https://proton.me/mail",
+     hosts: [{host: mail.proton.me, plane: web}, {host: account.proton.me, plane: auth}]}
+  - {id: slack, name: Slack, category: office, popularity_rank: 6, homepage: "https://slack.com/",
+     hosts: [{host: slack.com, plane: web}, {host: app.slack.com, plane: web}]}
+  - {id: canva, name: Canva, category: office, popularity_rank: 7, homepage: "https://www.canva.com/",
+     hosts: [{host: www.canva.com, plane: web}]}
+  - {id: notion, name: Notion, category: office, popularity_rank: 8, homepage: "https://www.notion.com/",
+     hosts: [{host: www.notion.com, plane: web}, {host: www.notion.so, plane: web}]}
+  - {id: trello, name: Trello, category: office, popularity_rank: 9, homepage: "https://trello.com/",
+     hosts: [{host: trello.com, plane: web}]}
+
+  # storage
+  - {id: gdrive, name: Google Drive, category: storage, owner: google, popularity_rank: 1, homepage: "https://drive.google.com/",
+     hosts: [{host: drive.google.com, plane: web}]}
+  - {id: icloud, name: iCloud, category: storage, owner: apple, popularity_rank: 2, homepage: "https://www.icloud.com/",
+     hosts: [{host: www.icloud.com, plane: web}]}
+  - {id: onedrive, name: OneDrive, category: storage, owner: microsoft, popularity_rank: 3, homepage: "https://onedrive.live.com/",
+     hosts: [{host: onedrive.live.com, plane: web}]}
+  - {id: dropbox, name: Dropbox, category: storage, popularity_rank: 4, homepage: "https://www.dropbox.com/",
+     hosts: [{host: www.dropbox.com, plane: web}]}
+  - {id: mega, name: MEGA, category: storage, popularity_rank: 5, homepage: "https://mega.io/",
+     hosts: [{host: mega.io, plane: web}, {host: mega.nz, plane: web}]}
+  - {id: wetransfer, name: WeTransfer, category: storage, popularity_rank: 6, homepage: "https://wetransfer.com/",
+     hosts: [{host: wetransfer.com, plane: web}]}
+  - {id: fshare, name: Fshare, category: storage, popularity_rank: 7, homepage: "https://www.fshare.vn/",
+     hosts: [{host: www.fshare.vn, plane: web}]}
+  - {id: box, name: Box, category: storage, popularity_rank: 8, homepage: "https://www.box.com/",
+     hosts: [{host: www.box.com, plane: web}, {host: app.box.com, plane: web}]}
+  - {id: pcloud, name: pCloud, category: storage, popularity_rank: 9, homepage: "https://www.pcloud.com/",
+     hosts: [{host: www.pcloud.com, plane: web}]}
+  - {id: protondrive, name: Proton Drive, category: storage, owner: proton, popularity_rank: 10, homepage: "https://proton.me/drive",
+     hosts: [{host: drive.proton.me, plane: web}]}
+
+  # dev
+  - {id: aws, name: AWS, category: dev, owner: amazon, popularity_rank: 1, homepage: "https://aws.amazon.com/",
+     hosts: [{host: aws.amazon.com, plane: web}, {host: console.aws.amazon.com, plane: web}, {host: signin.aws.amazon.com, plane: auth}]}
+  - {id: github, name: GitHub, category: dev, owner: github, popularity_rank: 2, homepage: "https://github.com/",
+     hosts: [{host: github.com, plane: web}, {host: api.github.com, plane: api}, {host: objects.githubusercontent.com, plane: data}]}
+  - {id: stackoverflow, name: Stack Overflow, category: dev, popularity_rank: 3, homepage: "https://stackoverflow.com/",
+     hosts: [{host: stackoverflow.com, plane: web}, {host: cdn.sstatic.net, plane: data}]}
+  - {id: npm, name: npm, category: dev, popularity_rank: 4, homepage: "https://www.npmjs.com/",
+     hosts: [{host: www.npmjs.com, plane: web}, {host: registry.npmjs.org, plane: api}]}
+  - {id: pypi, name: PyPI, category: dev, popularity_rank: 5, homepage: "https://pypi.org/",
+     hosts: [{host: pypi.org, plane: web}, {host: files.pythonhosted.org, plane: data}]}
+  - {id: dockerhub, name: Docker Hub, category: dev, popularity_rank: 6, homepage: "https://hub.docker.com/",
+     hosts: [{host: hub.docker.com, plane: web}, {host: auth.docker.io, plane: auth}, {host: registry-1.docker.io, plane: api}]}
+  - {id: vscode, name: VS Code, category: dev, owner: microsoft, popularity_rank: 7, homepage: "https://code.visualstudio.com/",
+     hosts: [{host: code.visualstudio.com, plane: web}, {host: marketplace.visualstudio.com, plane: api}]}
+  - {id: ubuntu-apt, name: Ubuntu apt, category: dev, popularity_rank: 8, homepage: "https://ubuntu.com/",
+     hosts: [{host: ubuntu.com, plane: web}]}
+  - {id: gitlab, name: GitLab, category: dev, popularity_rank: 9, homepage: "https://gitlab.com/",
+     hosts: [{host: gitlab.com, plane: web}, {host: registry.gitlab.com, plane: api}]}
+  - {id: conda, name: Conda, category: dev, popularity_rank: 10, homepage: "https://anaconda.org/",
+     hosts: [{host: anaconda.org, plane: web}, {host: conda.anaconda.org, plane: data}, {host: repo.anaconda.com, plane: data}]}
+  - {id: maven, name: Maven Central, category: dev, popularity_rank: 11, homepage: "https://central.sonatype.com/",
+     hosts: [{host: central.sonatype.com, plane: web}, {host: repo1.maven.org, plane: data}, {host: repo.maven.apache.org, plane: data}]}
+  - {id: goproxy, name: Go proxy, category: dev, owner: google, popularity_rank: 12, homepage: "https://proxy.golang.org/",
+     hosts: [{host: proxy.golang.org, plane: api}, {host: sum.golang.org, plane: api}]}
+  - {id: crates, name: crates.io, category: dev, popularity_rank: 13, homepage: "https://crates.io/",
+     hosts: [{host: crates.io, plane: web}, {host: index.crates.io, plane: api}, {host: static.crates.io, plane: data}]}
+  - {id: pytorch, name: PyTorch wheels, category: dev, popularity_rank: 14, homepage: "https://pytorch.org/",
+     hosts: [{host: pytorch.org, plane: web}, {host: download.pytorch.org, plane: data}]}
+  - {id: nvidia, name: NVIDIA downloads, category: dev, popularity_rank: 15, homepage: "https://www.nvidia.com/",
+     hosts: [{host: www.nvidia.com, plane: web}, {host: developer.download.nvidia.com, plane: data}]}
+
+  # academic
+  - {id: scholar, name: Google Scholar, category: academic, owner: google, popularity_rank: 1, homepage: "https://scholar.google.com/",
+     hosts: [{host: scholar.google.com, plane: web}]}
+  - {id: arxiv, name: arXiv, category: academic, popularity_rank: 2, homepage: "https://arxiv.org/",
+     hosts: [{host: arxiv.org, plane: web}, {host: export.arxiv.org, plane: api}]}
+  - {id: researchgate, name: ResearchGate, category: academic, popularity_rank: 3, homepage: "https://www.researchgate.net/",
+     hosts: [{host: www.researchgate.net, plane: web}]}
+  - {id: ieee, name: IEEE Xplore, category: academic, popularity_rank: 4, homepage: "https://ieeexplore.ieee.org/",
+     hosts: [{host: ieeexplore.ieee.org, plane: web}]}
+  - {id: sciencedirect, name: ScienceDirect, category: academic, owner: elsevier, popularity_rank: 5, homepage: "https://www.sciencedirect.com/",
+     hosts: [{host: www.sciencedirect.com, plane: web}]}
+  - {id: springer, name: Springer, category: academic, owner: springernature, popularity_rank: 6, homepage: "https://link.springer.com/",
+     hosts: [{host: link.springer.com, plane: web}]}
+  - {id: semanticscholar, name: Semantic Scholar, category: academic, popularity_rank: 7, homepage: "https://www.semanticscholar.org/",
+     hosts: [{host: www.semanticscholar.org, plane: web}, {host: api.semanticscholar.org, plane: api}]}
+  - {id: overleaf, name: Overleaf, category: academic, popularity_rank: 8, homepage: "https://www.overleaf.com/",
+     hosts: [{host: www.overleaf.com, plane: web}]}
+  - {id: openreview, name: OpenReview, category: academic, popularity_rank: 9, homepage: "https://openreview.net/",
+     hosts: [{host: openreview.net, plane: web}, {host: api2.openreview.net, plane: api}]}
+  - {id: easychair, name: EasyChair, category: academic, popularity_rank: 10, homepage: "https://easychair.org/",
+     hosts: [{host: easychair.org, plane: web}]}
+  - {id: edas, name: EDAS, category: academic, popularity_rank: 11, homepage: "https://edas.info/",
+     hosts: [{host: edas.info, plane: web}]}
+  - {id: acm, name: ACM Digital Library, category: academic, popularity_rank: 12, homepage: "https://dl.acm.org/",
+     hosts: [{host: dl.acm.org, plane: web}]}
+  - {id: wiley, name: Wiley, category: academic, popularity_rank: 13, homepage: "https://onlinelibrary.wiley.com/",
+     hosts: [{host: onlinelibrary.wiley.com, plane: web}]}
+  - {id: nature, name: Nature, category: academic, owner: springernature, popularity_rank: 14, homepage: "https://www.nature.com/",
+     hosts: [{host: www.nature.com, plane: web}]}
+  - {id: zotero, name: Zotero, category: academic, popularity_rank: 15, homepage: "https://www.zotero.org/",
+     hosts: [{host: www.zotero.org, plane: web}, {host: api.zotero.org, plane: api}]}
+  - {id: orcid, name: ORCID, category: academic, popularity_rank: 16, homepage: "https://orcid.org/",
+     hosts: [{host: orcid.org, plane: web}, {host: pub.orcid.org, plane: api}]}
+
+  # music
+  - {id: spotify, name: Spotify, category: music, popularity_rank: 1, homepage: "https://open.spotify.com/",
+     hosts: [{host: open.spotify.com, plane: web}, {host: accounts.spotify.com, plane: auth}]}
+  - {id: ytmusic, name: YouTube Music, category: music, owner: google, popularity_rank: 2, homepage: "https://music.youtube.com/",
+     hosts: [{host: music.youtube.com, plane: web}]}
+  - {id: applemusic, name: Apple Music, category: music, owner: apple, popularity_rank: 3, homepage: "https://music.apple.com/",
+     hosts: [{host: music.apple.com, plane: web}]}
+  - {id: soundcloud, name: SoundCloud, category: music, popularity_rank: 4, homepage: "https://soundcloud.com/",
+     hosts: [{host: soundcloud.com, plane: web}, {host: api-v2.soundcloud.com, plane: api}]}
+  - {id: zingmp3, name: Zing MP3, category: music, owner: vng, popularity_rank: 5, homepage: "https://zingmp3.vn/",
+     hosts: [{host: zingmp3.vn, plane: web}]}
+  - {id: nhaccuatui, name: NhacCuaTui, category: music, popularity_rank: 6, homepage: "https://www.nhaccuatui.com/",
+     hosts: [{host: www.nhaccuatui.com, plane: web}]}
+
+  # meetings
+  - {id: zoom, name: Zoom, category: meetings, popularity_rank: 1, homepage: "https://www.zoom.com/",
+     hosts: [{host: www.zoom.com, plane: web}, {host: zoom.us, plane: web}]}
+  - {id: gmeet, name: Google Meet, category: meetings, owner: google, popularity_rank: 2, homepage: "https://meet.google.com/",
+     hosts: [{host: meet.google.com, plane: web}]}
+  - {id: teams, name: Microsoft Teams, category: meetings, owner: microsoft, popularity_rank: 3, homepage: "https://teams.microsoft.com/",
+     hosts: [{host: teams.microsoft.com, plane: web}]}
+  - {id: webex, name: Webex, category: meetings, popularity_rank: 4, homepage: "https://www.webex.com/",
+     hosts: [{host: www.webex.com, plane: web}]}
+  - {id: coursera, name: Coursera, category: meetings, popularity_rank: 5, homepage: "https://www.coursera.org/",
+     hosts: [{host: www.coursera.org, plane: web}]}
+  - {id: udemy, name: Udemy, category: meetings, popularity_rank: 6, homepage: "https://www.udemy.com/",
+     hosts: [{host: www.udemy.com, plane: web}]}
+  - {id: duolingo, name: Duolingo, category: meetings, popularity_rank: 7, homepage: "https://www.duolingo.com/",
+     hosts: [{host: www.duolingo.com, plane: web}]}
+  - {id: khanacademy, name: Khan Academy, category: meetings, popularity_rank: 8, homepage: "https://www.khanacademy.org/",
+     hosts: [{host: www.khanacademy.org, plane: web}]}
+  - {id: edx, name: edX, category: meetings, popularity_rank: 9, homepage: "https://www.edx.org/",
+     hosts: [{host: www.edx.org, plane: web}]}
+
+  # remote
+  - {id: teamviewer, name: TeamViewer, category: remote, popularity_rank: 1, homepage: "https://www.teamviewer.com/",
+     hosts: [{host: www.teamviewer.com, plane: web}, {host: web.teamviewer.com, plane: web}, {host: login.teamviewer.com, plane: auth}]}
+  - {id: anydesk, name: AnyDesk, category: remote, popularity_rank: 2, homepage: "https://anydesk.com/",
+     hosts: [{host: anydesk.com, plane: web}]}
+  - {id: chromeremote, name: Chrome Remote Desktop, category: remote, owner: google, popularity_rank: 3, homepage: "https://remotedesktop.google.com/",
+     hosts: [{host: remotedesktop.google.com, plane: web}]}
+  - {id: screenconnect, name: ScreenConnect, category: remote, popularity_rank: 4, homepage: "https://www.screenconnect.com/",
+     hosts: [{host: www.screenconnect.com, plane: web}]}
+  - {id: tailscale, name: Tailscale, category: remote, popularity_rank: 5, homepage: "https://tailscale.com/",
+     hosts: [{host: tailscale.com, plane: web}, {host: login.tailscale.com, plane: auth}, {host: controlplane.tailscale.com, plane: api}]}
+  - {id: cfwarp, name: Cloudflare WARP and Tunnel, category: remote, owner: cloudflare, popularity_rank: 6, homepage: "https://one.one.one.one/",
+     hosts: [{host: one.one.one.one, plane: web}, {host: api.cloudflareclient.com, plane: api}]}
+  - {id: nordvpn, name: NordVPN, category: remote, popularity_rank: 7, homepage: "https://nordvpn.com/",
+     hosts: [{host: nordvpn.com, plane: web}, {host: api.nordvpn.com, plane: api}]}
+  - {id: protonvpn, name: Proton VPN, category: remote, owner: proton, popularity_rank: 8, homepage: "https://protonvpn.com/",
+     hosts: [{host: protonvpn.com, plane: web}]}
+  - {id: expressvpn, name: ExpressVPN, category: remote, popularity_rank: 9, homepage: "https://www.expressvpn.com/",
+     hosts: [{host: www.expressvpn.com, plane: web}]}
+  - {id: parsec, name: Parsec, category: remote, popularity_rank: 10, homepage: "https://parsec.app/",
+     hosts: [{host: parsec.app, plane: web}]}
+  - {id: rustdesk, name: RustDesk, category: remote, popularity_rank: 11, homepage: "https://rustdesk.com/",
+     hosts: [{host: rustdesk.com, plane: web}]}
+  - {id: zerotier, name: ZeroTier, category: remote, popularity_rank: 12, homepage: "https://www.zerotier.com/",
+     hosts: [{host: www.zerotier.com, plane: web}, {host: my.zerotier.com, plane: web}]}
+  - {id: ngrok, name: ngrok, category: remote, popularity_rank: 13, homepage: "https://ngrok.com/",
+     hosts: [{host: ngrok.com, plane: web}, {host: dashboard.ngrok.com, plane: web}]}
+  - {id: tor, name: Tor, category: remote, popularity_rank: 14, homepage: "https://www.torproject.org/",
+     hosts: [{host: www.torproject.org, plane: web}, {host: dist.torproject.org, plane: data}]}
+
+  # vn_public: VNeID first (user decision). Login is what matters, the web page is context only.
+  - {id: vneid, name: VNeID, category: vn_public, owner: vn-mps, popularity_rank: 1, homepage: "https://vneid.gov.vn/",
+     geo_restricted: VN,
+     hosts: [{host: vneid.gov.vn, plane: web},
+             {host: sso.dancuquocgia.gov.vn, plane: auth, note: "VNeID web login host, not confirmed by a public source yet"}]}
+  - {id: dichvucong, name: Cổng Dịch vụ công quốc gia, category: vn_public, popularity_rank: 2, homepage: "https://dichvucong.gov.vn/",
+     hosts: [{host: dichvucong.gov.vn, plane: web}]}
+  - {id: thue, name: Thuế điện tử, category: vn_public, popularity_rank: 3, homepage: "https://thuedientu.gdt.gov.vn/",
+     hosts: [{host: thuedientu.gdt.gov.vn, plane: web}, {host: dichvucong.gdt.gov.vn, plane: web}, {host: canhan.gdt.gov.vn, plane: web}]}
+  - {id: bhxh, name: BHXH Việt Nam, category: vn_public, popularity_rank: 4, homepage: "https://baohiemxahoi.gov.vn/",
+     hosts: [{host: baohiemxahoi.gov.vn, plane: web}, {host: dichvucong.baohiemxahoi.gov.vn, plane: web}]}
+
+capabilities:
+  # User decision: VNeID login decides, the web page is context only.
+  - id: vneid_login
+    service: vneid
+    steps:
+      - {id: auth, type: https, hosts: [sso.dancuquocgia.gov.vn]}
+    formula: auth
