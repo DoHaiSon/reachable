@@ -84,7 +84,9 @@ test("the tag loads on the live host with no CSP violation", async ({ page, brow
   console.log(`s14 ${browserName} ${JSON.stringify(report)}`);
 
   expect(violations.filter((item) => GOOGLE.test(item.blocked))).toEqual([]);
-  expect(consoleLines.filter((line) => GOOGLE.test(line) && /policy|refused/i.test(line))).toEqual([]);
+  // A refused Google load names a Google host as the blocked address. The
+  // control's line names the policy, which lists googletagmanager.com too.
+  expect(consoleLines.filter((line) => /policy|refused/i.test(line) && !line.includes("example.org"))).toEqual([]);
   expect(hits.some((url) => url.includes("/gtag/js?id=G-F4TYWWTYBS"))).toBe(true);
   if (!process.env.REAL_GTAG) {
     expect(hits.some((url) => url.startsWith("https://region1.google-analytics.com/"))).toBe(true);
