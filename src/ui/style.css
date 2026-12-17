@@ -91,11 +91,12 @@ a { color: var(--accent); }
   width: 100%;
   max-width: var(--wrap);
   margin: 0 auto;
+  padding-inline: 16px;
   padding-left: max(16px, env(safe-area-inset-left));
   padding-right: max(16px, env(safe-area-inset-right));
 }
 .skip-link {
-  position: absolute; left: 8px; top: -100px; z-index: 100;
+  position: absolute; inset-inline-start: 8px; top: -100px; z-index: 100;
   padding: 10px 14px; border-radius: var(--r-12);
   background: var(--surface); color: var(--text);
 }
@@ -149,7 +150,8 @@ a { color: var(--accent); }
   display: flex;
   align-items: center;
   gap: 8px;
-  padding: 6px 8px 6px 12px;
+  padding-block: 6px;
+  padding-inline: 12px 8px;
   border-radius: var(--r-28);
 }
 .brand {
@@ -166,7 +168,7 @@ a { color: var(--accent); }
 }
 .logo .logo-plate { fill: var(--logo-plate); }
 .logo .logo-ink { fill: none; stroke: var(--logo-ink); stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round; }
-.mainnav { display: flex; gap: 4px; margin: 0 auto; }
+.mainnav { display: flex; gap: 4px; margin-inline: auto; }
 .navlink {
   display: inline-flex;
   align-items: center;
@@ -180,7 +182,7 @@ a { color: var(--accent); }
 }
 .navlink:hover { background: var(--border); }
 .navlink.active { background: var(--accent); color: var(--accent-text); }
-.bar-tools { display: flex; align-items: center; gap: 4px; margin-left: auto; }
+.bar-tools { display: flex; align-items: center; gap: 4px; margin-inline-start: auto; }
 .icon-btn {
   display: inline-grid;
   place-items: center;
@@ -194,6 +196,10 @@ a { color: var(--accent); }
   cursor: pointer;
 }
 .icon-btn:hover { background: var(--border); }
+/* The theme icon follows <html data-theme>, so it is right before any script runs. */
+.theme-btn .i-light, .theme-btn .i-dark { display: none; }
+:root[data-theme="light"] .theme-btn .i-system, :root[data-theme="dark"] .theme-btn .i-system { display: none; }
+:root[data-theme="light"] .theme-btn .i-light, :root[data-theme="dark"] .theme-btn .i-dark { display: block; }
 .langwrap {
   position: relative;
   display: inline-flex;
@@ -215,8 +221,9 @@ a { color: var(--accent); }
   color: inherit;
   font: inherit;
   font-size: 0.9375rem;
-  padding: 0 16px 0 0;
-  margin-right: -16px;
+  padding: 0;
+  padding-inline-end: 16px;
+  margin-inline-end: -16px;
   cursor: pointer;
   outline: none;
 }
@@ -233,6 +240,9 @@ a { color: var(--accent); }
   letter-spacing: -0.02em;
 }
 .page-lead { margin: 0; max-width: 60ch; color: var(--muted); font-size: 1.125rem; }
+.panel { padding-bottom: 32px; }
+.loading, .load-error { margin: 0; padding: 16px; border-radius: var(--r-16); background: var(--surface); border: 1px solid var(--border); color: var(--muted); text-align: start; }
+.panel[data-state="ready"] .page-lead { text-align: start; }
 
 /* ---------- Footer: one line, File Drop style ---------- */
 #site-footer { padding: 0 0 calc(16px + env(safe-area-inset-bottom)); }
@@ -280,7 +290,7 @@ a { color: var(--accent); }
 
 @media (max-width: 640px) {
   .mainnav { display: none; }
-  .bar { min-height: 52px; padding: 4px 4px 4px 10px; border-radius: var(--r-24); }
+  .bar { min-height: 52px; padding-block: 4px; padding-inline: 10px 4px; border-radius: var(--r-24); }
   /* Only the globe shows. The menu covers it, so a tap opens the native list. */
   .langwrap { width: var(--tap); padding: 0; justify-content: center; }
   .langwrap .chev { display: none; }
@@ -289,6 +299,7 @@ a { color: var(--accent); }
   .tabbar {
     position: fixed;
     z-index: 20;
+    inset-inline: 10px;
     left: max(10px, env(safe-area-inset-left));
     right: max(10px, env(safe-area-inset-right));
     bottom: calc(8px + env(safe-area-inset-bottom));

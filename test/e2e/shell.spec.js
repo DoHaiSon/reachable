@@ -1,6 +1,6 @@
 // Smoke test of the three pages: header, footer, no sideways scroll, language
-// swap in place, theme button, and no error in the console (a CSP block shows
-// up there).
+// swap in place, theme button, no error in the console (a CSP block shows up
+// there), right to left layout, and the static shell without JavaScript.
 import { expect, test } from "@playwright/test";
 
 const PAGES = [["", "nav.check"], ["how.html", "nav.how"], ["about.html", "nav.about"]];
@@ -76,4 +76,35 @@ test("theme button cycles System, Light, Dark and the choice survives a reload",
   await page.locator(".theme-btn").click();
   await expect(root).not.toHaveAttribute("data-theme", /.+/);
   expect(await page.evaluate(() => localStorage.getItem("reachable.theme"))).toBeNull();
+});
+
+test("the check page fills its list after the first paint", async ({ page }) => {
+  await page.goto("");
+  const list = page.locator('[data-section="services"]');
+  await expect(list).toHaveAttribute("data-state", "ready");
+  await expect(list).toHaveAttribute("aria-busy", "false");
+});
+
+test("right to left text mirrors the header and footer without sideways scroll", async ({ page }) => {
+  await page.goto("about.html");
+  await page.evaluate(() => { document.documentElement.dir = "rtl"; });
+  const width = page.viewportSize().width;
+  const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+  expect(overflow, "no sideways scroll").toBeLessThanOrEqual(0);
+  const brand = await page.locator("#site-header .brand").boundingBox();
+  expect(brand.x + brand.width / 2, "brand on the right").toBeGreaterThan(width / 2);
+  const first = await page.locator("#site-footer .foot-line > :first-child").boundingBox();
+  expect(first.x + first.width / 2, "footer starts on the right").toBeGreaterThan(width / 2);
+});
+
+test.describe("without JavaScript", () => {
+  test.use({ javaScriptEnabled: false });
+
+  test("the static shell is already on screen", async ({ page }) => {
+    await page.goto("");
+    await expect(page.locator("#site-header .brand")).toBeVisible();
+    await expect(page.locator("#main h1")).toHaveText(/\S/);
+    await expect(page.locator("#site-footer .foot-link")).toHaveCount(3);
+    await expect(page.locator('[data-section="services"] .loading')).toBeVisible();
+  });
 });

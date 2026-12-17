@@ -1,6 +1,9 @@
 import { describe, expect, it } from "vitest";
 import en from "../../src/i18n/en.js";
-import { LANGUAGES, LANG_KEY, currentLang, detectLang, setLang, t } from "../../src/i18n/index.js";
+import { LANGUAGES, LANG_KEY, currentLang, detectLang, dirOf, isSupported, setLang, t } from "../../src/i18n/index.js";
+
+// Languages that ship a translation file now. The others are listed but come later.
+const SHIPPED = LANGUAGES.filter(([code]) => isSupported(code));
 
 /**
  * Placeholders in a text, sorted, as one string.
@@ -17,7 +20,7 @@ import { LANGUAGES, LANG_KEY, currentLang, detectLang, setLang, t } from "../../
 const placeholders = (text) => (String(text).match(/\{\w+\}/g) || []).sort().join(",");
 
 describe("translations", () => {
-  for (const [code] of LANGUAGES.filter(([item]) => item !== "en")) {
+  for (const [code] of SHIPPED.filter(([item]) => item !== "en")) {
     it(`${code} has every key, the same placeholders, and nothing extra`, async () => {
       const dict = (await import(`../../src/i18n/${code}.js`)).default;
       expect(Object.keys(dict).sort()).toEqual(Object.keys(en).sort());
@@ -29,10 +32,18 @@ describe("translations", () => {
   }
 
   it("has no semicolons in any text", async () => {
-    for (const [code] of LANGUAGES) {
+    for (const [code] of SHIPPED) {
       const dict = (await import(`../../src/i18n/${code}.js`)).default;
       for (const [key, text] of Object.entries(dict)) expect(text, `${code} ${key}`).not.toContain(";");
     }
+  });
+
+  it("lists eight languages, English and Vietnamese shipped, Arabic right to left", () => {
+    expect(LANGUAGES.map(([code]) => code)).toEqual(["en", "vi", "zh", "hi", "es", "ar", "fr", "bn"]);
+    expect(SHIPPED.map(([code]) => code)).toEqual(["en", "vi"]);
+    expect(dirOf("ar")).toBe("rtl");
+    expect(dirOf("vi")).toBe("ltr");
+    expect(dirOf("xx")).toBe("ltr");
   });
 
   it("prefers the saved choice, then the first supported browser language", () => {
@@ -48,7 +59,7 @@ describe("translations", () => {
 
   it("fills placeholders and switches language without losing keys", async () => {
     await setLang("en");
-    expect(t("about.lead", { author: "Do Hai Son" })).toContain("Do Hai Son");
+    expect(t("about.lead")).toContain("Do Hai Son");
     expect(t("theme.button", { mode: () => t("theme.dark") })).toBe("Theme: Dark");
     await setLang("vi");
     expect(currentLang()).toBe("vi");

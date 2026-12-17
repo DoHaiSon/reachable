@@ -1,4 +1,5 @@
 import { defineConfig } from "vite";
+import { renderShell } from "./src/shell.js";
 
 // The site lives at https://dohaison.github.io/reachable/.
 const BASE = "/reachable/";
@@ -29,6 +30,10 @@ export default defineConfig({
     },
   },
   plugins: [{
+    // The shell is static HTML in every page, so it shows before any script runs.
+    name: "shell",
+    transformIndexHtml: { order: "pre", handler: (html) => renderShell(html) },
+  }, {
     name: "csp",
     apply: "build",
     transformIndexHtml: (html) => html.replace(
