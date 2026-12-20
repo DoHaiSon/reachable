@@ -10,12 +10,11 @@
  */
 import {
   ArrowLeft, ArrowUp, Ban, BadgeCheck, BookOpen, ChevronDown, CircleCheck, CircleDashed, CircleHelp, Contrast,
-  Copyright, ExternalLink, Github, Globe, Info, ListChecks, Monitor, Moon, Radar, RotateCcw, Scale, Server,
-  Square, Sun, X, Zap,
+  Copyright, ExternalLink, Github, Globe, Info, Monitor, Moon, Radar, RotateCcw, Scale,
+  Square, Sun, TriangleAlert, X,
 } from "lucide";
 import en from "./i18n/en.js";
 import { LANGUAGES, isSupported } from "./i18n/index.js";
-import { CATEGORY_IDS } from "./ui/categories.js";
 
 export const AUTHOR_NAME = "Do Hai Son";
 export const AUTHOR_URL = "https://dohaison.github.io/";
@@ -35,14 +34,13 @@ export const SECTIONS = { check: ["services"], how: [], about: [] };
 const ICONS = {
   up: ArrowUp, how: BookOpen, chevron: ChevronDown, copyright: Copyright, github: Github, globe: Globe,
   about: Info, system: Monitor, dark: Moon, check: Radar, scale: Scale, light: Sun,
-  quick: Zap, full: ListChecks, server: Server,
 };
 
 /** Icons the check page draws at run time, kept as ``<symbol>``s so the browser loads no icon code. */
 export const SPRITE = {
   ok: CircleCheck, likely: BadgeCheck, partial: Contrast, blocked: Ban, region: Globe, unknown: CircleHelp,
   pending: CircleDashed, info: Info, close: X, back: ArrowLeft, external: ExternalLink, stop: Square,
-  again: RotateCcw, server: Server,
+  again: RotateCcw, warn: TriangleAlert,
 };
 
 /**
@@ -249,37 +247,7 @@ export function mainHtml(page) {
   const sections = SECTIONS[page].map((name) => `<section class="wrap panel" data-section="${name}" aria-busy="true">`
     + text("p", "loading", 'class="loading" role="status"') + "</section>").join("");
   return `<section class="wrap hero">${text("h1", page + ".title", 'class="page-title"')}${text("p", page + ".lead", 'class="page-lead"')}</section>`
-    + (page === "check" ? homeHtml() : "") + sections;
-}
-
-/**
- * The start controls of the check page: two run buttons, the category
- * chooser and the custom host field. They are static, so they show at once.
- * Buttons stay disabled until src/ui/app.js wires them.
- *
- * Returns
- * -------
- * The markup of ``#home``.
- */
-export function homeHtml() {
-  const run = (mode, ic, primary) => `<button type="button" class="run-btn${primary ? " primary" : ""}" data-run="${mode}" disabled>`
-    + `<span class="run-ic">${icon(ic, 22)}</span><span class="run-text">${text("span", "run." + mode, 'class="run-name"')}`
-    + `${text("span", `run.${mode}_note`, 'class="run-note"')}</span></button>`;
-  const chips = CATEGORY_IDS.map((id) => `<li><button type="button" class="chip" data-cat="${id}" aria-pressed="true" disabled>${text("span", "cat." + id)}</button></li>`).join("");
-  return '<section class="wrap home" id="home">'
-    + `<div class="run-row">${run("quick", "quick", true)}${run("full", "full", false)}</div>`
-    + text("p", "run.need", 'class="run-need" role="status" hidden')
-    + '<details class="card choose"><summary class="choose-sum">'
-    + `${text("span", "cats.title", 'class="choose-title"')}<span class="choose-count" data-count>${CATEGORY_IDS.length} of ${CATEGORY_IDS.length}</span>${icon("chevron", 18, "chev")}</summary>`
-    + `<div class="chip-tools"><button type="button" class="text-btn" data-cats="all" disabled>${text("span", "cats.all")}</button>`
-    + `<button type="button" class="text-btn" data-cats="none" disabled>${text("span", "cats.none")}</button></div>`
-    + `<ul class="chips">${chips}</ul></details>`
-    + '<div class="card host-field">'
-    + `<label for="custom-host" class="host-label">${icon("server", 18)}${text("span", "host.label")}</label>`
-    + '<input id="custom-host" class="host-input" type="text" inputmode="url" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="relay.example.com" aria-describedby="host-hint host-error">'
-    + text("p", "host.hint", 'class="field-hint" id="host-hint"')
-    + '<p class="field-error" id="host-error" role="alert" hidden></p>'
-    + "</div></section>";
+    + sections;
 }
 
 /**

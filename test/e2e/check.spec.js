@@ -1,6 +1,6 @@
-// The check flow on the demo engine: home, the confirmation sheet, results that
-// fill in step by step, a category sheet and a service's details. Each project
-// runs it at its own size and colour scheme, so 320 px and dark are covered.
+// The check flow on the demo engine: immediate full check on load, IP strip,
+// results that fill in step by step, a category sheet and a service's details.
+// Each project runs it at its own size and colour scheme, so 320 px and dark are covered.
 import { expect, test } from "@playwright/test";
 
 /**
@@ -38,24 +38,18 @@ function overflow(page) {
   return page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
 }
 
-test("home, confirm, then results fill in without sideways scroll", async ({ page }) => {
+test("auto-starts full check with IP strip and fills results without sideways scroll", async ({ page }) => {
   const errors = watchErrors(page);
   await page.goto("?demo&fake-speed=0.05");
-  const quick = page.locator('[data-run="quick"]');
-  await expect(quick).toBeEnabled();
-  expect(await overflow(page), "home").toBeLessThanOrEqual(0);
+  await expect(page.locator("#home")).toHaveCount(0);
+  await expect(page.locator("#custom-host")).toHaveCount(0);
 
-  await quick.click();
-  const confirm = page.locator("dialog.confirm");
-  await expect(confirm).toBeVisible();
-  await expect(confirm).toContainText("IP address");
-  await confirm.locator("[data-start]").click();
-  await expect(confirm).toBeHidden();
-
-  await expect(page.locator("#home")).toBeHidden();
+  await expect(page.locator(".ip-bar")).toBeVisible();
+  await expect(page.locator(".ip-addr")).toHaveText("203.0.113.42");
   await expect(page.locator(".cat-card")).toHaveCount(18);
-  await expect(page.locator(".summary-line")).not.toHaveText("Checking your network…", { timeout: 15000 });
-  await expect(page.locator('.cat-card[data-label="waiting"], .cat-card[data-label="checking"]')).toHaveCount(0);
+  await expect(page.locator(".summary-line")).not.toHaveText("Checking your network…", { timeout: 25000 });
+  await expect(page.locator('.cat-card[data-label="waiting"], .cat-card[data-label="checking"]')).toHaveCount(0, { timeout: 25000 });
+  await expect(page.locator('.summary-actions .btn.primary:has-text("Check again")')).toBeVisible({ timeout: 25000 });
   expect(await overflow(page), "results").toBeLessThanOrEqual(0);
 
   await page.locator('.cat-card[data-cat="social"]').click();
@@ -73,13 +67,12 @@ test("home, confirm, then results fill in without sideways scroll", async ({ pag
   expect(errors).toEqual([]);
 });
 
-test("touch targets on the home screen are at least 44 px", async ({ page }) => {
-  await page.goto("");
-  await expect(page.locator('[data-run="quick"]')).toBeEnabled();
-  await page.locator("details.choose summary").click();
-  const small = await page.evaluate(() => [...document.querySelectorAll("#home button, #home summary, #home input")]
+test("touch targets on the check screen are at least 44 px", async ({ page }) => {
+  await page.goto("?demo&fake-speed=0.05");
+  await expect(page.locator('.summary-actions .btn.primary:has-text("Check again")')).toBeVisible({ timeout: 25000 });
+  const small = await page.evaluate(() => [...document.querySelectorAll(".results button, .results .cat-card")]
     .filter((node) => node.offsetParent !== null)
-    .map((node) => ({ name: node.textContent.trim() || node.id, box: node.getBoundingClientRect() }))
+    .map((node) => ({ name: node.textContent.trim() || node.getAttribute("aria-label"), box: node.getBoundingClientRect() }))
     .filter(({ box }) => box.height < 44)
     .map(({ name }) => name));
   expect(small).toEqual([]);

@@ -330,3 +330,24 @@ export function servicesOf(registry, category) {
 export function sortPlanes(planes) {
   return [...planes].sort((a, b) => PLANES.indexOf(a.plane) - PLANES.indexOf(b.plane));
 }
+
+/**
+ * Whether any probed service has a plane suspected of being blocked by a
+ * browser extension or tracking protection.
+ *
+ * Parameters
+ * ----------
+ * results
+ *     Results object, or null.
+ *
+ * Returns
+ * -------
+ * True when at least one plane has ``hint === "client_blocked"``.
+ */
+export function hasClientBlocked(results) {
+  if (!results) return false;
+  for (const entry of results.services.values()) {
+    if (entry.planes?.some((p) => p.hint === "client_blocked")) return true;
+  }
+  return false;
+}

@@ -65,81 +65,50 @@ describe("check page", () => {
     await setLang("en");
   });
 
-  it("draws the start controls statically, disabled until wired", () => {
+  it("keeps the static shell clean without #home or manual host input, and includes the sprite", () => {
     const html = pageHtml();
-    expect(html).toContain('data-run="quick" disabled');
-    expect(html).toContain('id="custom-host"');
-    expect((html.match(/class="chip"/g) || []).length).toBe(18);
+    expect(html).not.toContain('id="home"');
+    expect(html).not.toContain('id="custom-host"');
+    expect(html).not.toContain("data-run=");
     expect(html).toContain('<symbol id="i-blocked"');
+    expect(html).toContain('<symbol id="i-warn"');
     const how = pageHtml("how.html");
     expect(how).not.toContain('id="home"');
     expect(how).not.toContain('class="sprite"');
   });
 
-  it("enables the run buttons and keeps the category count", () => {
-    const { $, $$ } = mount();
-    expect($('[data-run="quick"]').disabled).toBe(false);
-    expect($("[data-count]").textContent).toBe("18 of 18");
-    $('[data-cats="none"]').click();
-    expect($("[data-count]").textContent).toBe("0 of 18");
-    expect($('[data-run="quick"]').disabled).toBe(true);
-    expect($(".run-need").hidden).toBe(false);
-    $$(".chip")[5].click();
-    expect($$(".chip")[5].getAttribute("aria-pressed")).toBe("true");
-    expect($('[data-run="full"]').disabled).toBe(false);
-    $('[data-cats="all"]').click();
-    expect($("[data-count]").textContent).toBe("18 of 18");
-  });
-
-  it("asks before running, with the service count and the IP warning", () => {
-    const { app, $ } = mount();
-    $('[data-run="quick"]').click();
-    const dialog = app.confirmDialog;
-    expect(dialog.open).toBe(true);
-    expect(dialog.textContent).toContain("IP address");
-    expect(dialog.querySelector(".confirm-count").textContent).toMatch(/about \d+ services in 18 categories/);
-    expect(app.results()).toBeNull();
-    dialog.querySelector(".btn:not([data-start])").click();
-    expect(dialog.open).toBe(false);
-    expect(app.results()).toBeNull();
-  });
-
-  it("refuses a bad host and points at the field", () => {
-    const { app, $ } = mount();
-    $("#custom-host").value = "not a host!";
-    expect(app.confirm("quick")).toBe(false);
-    expect($("#host-error").hidden).toBe(false);
-    expect($("#host-error").textContent).toContain("not");
-    expect($("#custom-host").getAttribute("aria-invalid")).toBe("true");
-    expect(app.confirmDialog.open).toBe(false);
-  });
-
-  it("fills the grid progressively and ends with a summary sentence", () => {
+  it("auto-starts a full check on mount, fills the grid progressively, and ends with a summary sentence", () => {
     const { app, timers, $, $$ } = mount();
-    $('[data-run="quick"]').click();
-    app.confirmDialog.querySelector("[data-start]").click();
-    expect($("#home").hidden).toBe(true);
-    expect($(".results").hidden).toBe(false);
+    expect($(".results")).not.toBeNull();
     expect($$(".cat-card")).toHaveLength(18);
     expect($$(".cat-card").every((c) => c.dataset.label === "waiting")).toBe(true);
     expect($(".summary-line").textContent).toBe("Checking your network…");
+    expect($(".ip-bar").hidden).toBe(true);
     timers.step(6);
     expect(app.results().checked).toBe(5);
     expect($(".progress-text").textContent).toMatch(/^5 of \d+ checked$/);
     expect($$(".cat-card").some((c) => c.dataset.label === "checking")).toBe(true);
     timers.flush();
+    // Full mode checks every service in the sample registry.
+    expect(app.results().checked).toBe(sampleRegistry().services.length);
     const games = $('.cat-card[data-cat="games"]');
     expect(games.dataset.label).toBe("mostly_blocked");
     expect(games.querySelector(".badge").textContent).toBe("Mostly blocked");
     expect(games.querySelector(".band").getAttribute("aria-label")).toMatch(/^Blocked share \d+% to \d+%$/);
-    expect(games.querySelector(".cat-count").textContent).toBe("4 of 4 blocked");
     expect($(".summary-line").textContent).toMatch(/^This network blocks .*Games.* and lets .* through\.$/);
     expect($(".summary-actions .btn.primary").hidden).toBe(false);
+    expect($(".summary-actions .btn.primary").textContent).toBe("Check again");
+  });
+
+  it("supports an optional categories filter for targeted runs", () => {
+    const { timers, $$ } = mount({ categories: ["games", "dev"] });
+    expect($$(".cat-card").map((c) => c.dataset.cat)).toEqual(["games", "dev"]);
+    timers.flush();
+    expect($$(".cat-card").every((c) => c.dataset.label !== "waiting")).toBe(true);
   });
 
   it("opens a category with tiles that link to the homepage, and details per part", () => {
     const { app, timers } = mount();
-    app.start("quick");
     timers.flush();
     app.openCategory("social");
     const panel = app.panel;
@@ -150,10 +119,10 @@ describe("check page", () => {
     expect(fb.getAttribute("target")).toBe("_blank");
     expect(fb.getAttribute("rel")).toBe("noopener noreferrer");
     expect(fb.getAttribute("aria-label")).toBe("Facebook, Blocked, opens in a new tab");
-    // Quick runs test one service per owner, so Instagram waits for a full run.
-    expect(panel.querySelector('.tile[data-service="instagram"] .badge').textContent).toBe("Not checked");
-    expect(panel.querySelector('.tile[data-service="instagram"] .tile-info')).toBeNull();
-    expect(panel.querySelector(".panel-note")).not.toBeNull();
+    // Full runs test every service in the category, including Instagram.
+    expect(panel.querySelector('.tile[data-service="instagram"] .badge').textContent).toBe("Blocked");
+    expect(panel.querySelector('.tile[data-service="instagram"] .tile-info')).not.toBeNull();
+    expect(panel.querySelector(".panel-note")).toBeNull();
     panel.querySelector('.tile[data-service="facebook"] .tile-info').click();
     expect(panel.querySelector(".sheet-title").textContent).toBe("Facebook");
     expect(panel.querySelector(".sheet-back").hidden).toBe(false);
@@ -165,9 +134,38 @@ describe("check page", () => {
     expect(panel.querySelector(".sheet-title").textContent).toBe("Social");
   });
 
+  it("renders local service icons with monogram fallback on error, and keeps monogram otherwise", () => {
+    const reg = sampleRegistry();
+    const fb = reg.services.find((s) => s.id === "facebook");
+    fb.icon = { source: "local", path: "icons/facebook.png" };
+    const timers = manualTimers();
+    const engine = createFakeEngine({ registry: reg, timers, now: () => 0 });
+    const html = pageHtml();
+    document.documentElement.innerHTML = html.slice(html.indexOf("<head>"), html.lastIndexOf("</body>") + "</body>".length);
+    const app = mountApp(document, document.querySelector('[data-section="services"]'), { engine });
+    timers.flush();
+    app.openCategory("social");
+    const fbPlate = app.panel.querySelector('.tile[data-service="facebook"] .plate');
+    expect(fbPlate.classList.contains("plate-has-icon")).toBe(true);
+    const img = fbPlate.querySelector("img.plate-img");
+    expect(img).not.toBeNull();
+    expect(img.getAttribute("src")).toBe("./icons/facebook.png");
+    expect(img.getAttribute("loading")).toBe("lazy");
+    // Monogram service stays a colored letter plate.
+    const igPlate = app.panel.querySelector('.tile[data-service="instagram"] .plate');
+    expect(igPlate.classList.contains("plate-has-icon")).toBe(false);
+    expect(igPlate.textContent).toBe("I");
+    // Broken image falls back cleanly to the monogram letter.
+    img.dispatchEvent(new Event("error"));
+    expect(fbPlate.classList.contains("plate-has-icon")).toBe(false);
+    expect(fbPlate.textContent).toBe("F");
+    // Service detail view also shows the plate.
+    app.openService("facebook");
+    expect(app.panel.querySelector(".panel-sub .plate img.plate-img")?.getAttribute("src")).toBe("./icons/facebook.png");
+  });
+
   it("opens details with the i key on a focused tile", () => {
     const { app, timers } = mount();
-    app.start("full");
     timers.flush();
     app.openCategory("ai");
     const link = app.panel.querySelector('.tile[data-service="chatgpt"] .tile-link');
@@ -177,65 +175,123 @@ describe("check page", () => {
     expect(app.panel.querySelector(".panel-sub .badge").textContent).toBe("Provider refuses this region");
   });
 
-  it("shows custom hosts in their own box", () => {
-    const { app, timers, $ } = mount();
-    $('[data-cats="none"]').click();
-    $("#custom-host").value = "relay.example.com";
-    $("#custom-host").dispatchEvent(new Event("input"));
-    expect($('[data-run="quick"]').disabled).toBe(false);
-    expect(app.confirm("quick")).toBe(true);
-    app.confirmDialog.querySelector("[data-start]").click();
-    timers.flush();
-    expect($(".custom").hidden).toBe(false);
-    const link = $('.custom .tile[data-service="custom:relay.example.com"] .tile-link');
-    expect(link.getAttribute("href")).toBe("https://relay.example.com/");
-  });
-
-  it("stops a run and offers a new one", () => {
-    const { app, timers, $ } = mount();
-    app.start("full");
+  it("stops a run early and Check again immediately starts a fresh full check and refreshes IP", async () => {
+    let ipCalls = 0;
+    const fetchIpInfo = async () => {
+      ipCalls += 1;
+      return { ok: true, ip: `203.0.113.${ipCalls}`, country: "VN", city: "Hanoi", asn: "7552", org: "Test ISP" };
+    };
+    const { app, timers, $ } = mount({ fetchIpInfo });
+    expect(ipCalls).toBe(1);
     timers.step(4);
     $(".summary-actions .btn:not(.primary)").click();
     expect(app.results().stopped).toBe(true);
     expect($(".stopped-note").hidden).toBe(false);
+    await Promise.resolve();
+    await Promise.resolve();
+    expect($(".ip-addr").textContent).toBe("203.0.113.1");
     $(".summary-actions .btn.primary").click();
-    expect($("#home").hidden).toBe(false);
-    expect($(".results").hidden).toBe(true);
+    expect(ipCalls).toBe(2);
+    expect(app.results().ended).toBe(false);
+    expect(app.results().stopped).toBe(false);
+    expect(app.results().checked).toBe(0);
+    expect($(".stopped-note").hidden).toBe(true);
+    await Promise.resolve();
+    await Promise.resolve();
+    expect($(".ip-addr").textContent).toBe("203.0.113.2");
+  });
+
+  it("shows IP loading, info, and unavailable states without blocking the check", async () => {
+    let resolveIp;
+    const pending = new Promise((resolve) => { resolveIp = resolve; });
+    const { timers, $ } = mount({ fetchIpInfo: () => pending });
+    expect($(".ip-bar").hidden).toBe(false);
+    expect($(".ip-bar").dataset.state).toBe("loading");
+    expect($(".ip-text").textContent).toBe("Detecting your IP…");
+    // Probes run while IP lookup is still pending.
+    timers.flush();
+    expect($(".summary-actions .btn.primary").hidden).toBe(false);
+    resolveIp({ ok: true, ip: "203.0.113.42", country: "VN", city: "Ho Chi Minh City", asn: "7552", org: "Example ISP" });
+    await Promise.resolve();
+    await Promise.resolve();
+    expect($(".ip-bar").dataset.state).toBe("ready");
+    expect($(".ip-addr").textContent).toBe("203.0.113.42");
+    expect($(".ip-bar").textContent).toContain("Ho Chi Minh City, VN");
+    expect($(".ip-bar").textContent).toContain("Example ISP (AS7552)");
+
+    // Unavailable when ok: false or fetch rejects.
+    const failed = mount({ fetchIpInfo: async () => ({ ok: false, ip: null }) });
+    await Promise.resolve();
+    await Promise.resolve();
+    expect(failed.$(".ip-bar").dataset.state).toBe("unavailable");
+    expect(failed.$(".ip-text").textContent).toBe("IP info unavailable");
+
+    const rejected = mount({ fetchIpInfo: () => Promise.reject(new Error("offline")) });
+    await Promise.resolve();
+    await Promise.resolve();
+    expect(rejected.$(".ip-bar").dataset.state).toBe("unavailable");
+  });
+
+  it("shows the client-blocker warning notice when any plane has hint client_blocked", () => {
+    let listener;
+    const engine = {
+      registry: sampleRegistry(),
+      plan: () => ({ categories: ["search"], services: 2 }),
+      start: (o, l) => { listener = l; return { stop() {} }; },
+    };
+    const html = pageHtml();
+    document.documentElement.innerHTML = html.slice(html.indexOf("<head>"), html.lastIndexOf("</body>") + "</body>".length);
+    mountApp(document, document.querySelector('[data-section="services"]'), { engine });
+    expect(document.querySelector(".blocker-warn").hidden).toBe(true);
+    listener({
+      type: "service",
+      service: "google",
+      category: "search",
+      planes: [{ plane: "web", outcome: "fail", t_ms: 2, hint: "client_blocked" }],
+      verdict: { verdict: "blocked", reason: "blocked_here", excluded: false, confidence: "high" },
+    });
+    expect(document.querySelector(".blocker-warn").hidden).toBe(false);
+    expect(document.querySelector(".blocker-warn").textContent).toContain("ad blocker");
   });
 
   it("switches language mid run without losing results", async () => {
-    const { app, timers, $ } = mount();
-    app.start("quick");
+    const { timers, $ } = mount({ fetchIpInfo: async () => ({ ok: false }) });
     timers.flush();
+    await Promise.resolve();
+    await Promise.resolve();
     const card = $('.cat-card[data-cat="games"]');
     await setLang("vi");
     expect(card.querySelector(".cat-name").textContent).toBe("Game");
     expect(card.querySelector(".badge").textContent).toBe("Chủ yếu bị chặn");
     expect($(".summary-line").textContent).toMatch(/^Mạng này chặn .* và cho qua .*\.$/);
+    expect($(".ip-text").textContent).toBe("Không lấy được thông tin IP");
     expect($('.cat-card[data-cat="games"]')).toBe(card);
     await setLang("en");
     expect(card.querySelector(".cat-name").textContent).toBe("Games");
+    expect($(".ip-text").textContent).toBe("IP info unavailable");
   });
 
   it("shows a demo line only for the demo engine", () => {
     const plain = mount();
-    plain.app.start("quick");
     expect(plain.$("[data-demo]")).toBeNull();
     const demo = mount({ demo: true });
-    demo.app.start("quick");
     expect(demo.$("[data-demo]").textContent).toContain("Demo data");
   });
 
   it("notes few services on a low confidence card and hides the grid when offline", () => {
-    const { app, $ } = mount();
-    const engine = { registry: sampleRegistry(), plan: () => ({ categories: ["search"], services: 1 }), start: (o, l) => { app.listener = l; return { stop() {} }; } };
-    document.querySelector('[data-section="services"]').replaceChildren();
-    const app2 = mountApp(document, document.querySelector('[data-section="services"]'), { engine });
-    app2.start("quick");
-    app.listener({ type: "category", state: { id: "search", n: 4, k: 0, lo: 0.01, hi: 0.45, label: "mostly_open", confidence: "low", done: true } });
-    expect($('.cat-card[data-cat="search"] .cat-few').textContent).toBe("Few services");
-    app.listener({ type: "end", stopped: false, offline: true });
-    expect($(".summary-line").textContent).toContain("No connection");
-    expect([...document.querySelectorAll(".cat-grid")].at(-1).hidden).toBe(true);
+    let listener;
+    const engine = {
+      registry: sampleRegistry(),
+      plan: () => ({ categories: ["search"], services: 1 }),
+      start: (o, l) => { listener = l; return { stop() {} }; },
+    };
+    const html = pageHtml();
+    document.documentElement.innerHTML = html.slice(html.indexOf("<head>"), html.lastIndexOf("</body>") + "</body>".length);
+    mountApp(document, document.querySelector('[data-section="services"]'), { engine });
+    listener({ type: "category", state: { id: "search", n: 4, k: 0, lo: 0.01, hi: 0.45, label: "mostly_open", confidence: "low", done: true } });
+    expect(document.querySelector('.cat-card[data-cat="search"] .cat-few').textContent).toBe("Few services");
+    listener({ type: "end", stopped: false, offline: true });
+    expect(document.querySelector(".summary-line").textContent).toContain("No connection");
+    expect(document.querySelector(".cat-grid").hidden).toBe(true);
   });
 });

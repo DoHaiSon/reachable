@@ -27,6 +27,20 @@ function watchErrors(page) {
 for (const [path] of PAGES) {
   test(`page /${path || "index.html"} draws the shell without errors`, async ({ page }, info) => {
     const errors = watchErrors(page);
+    if (path === "") {
+      await page.route((url) => url.hostname !== "localhost", (route) => {
+        const parsed = new URL(route.request().url());
+        if (parsed.hostname === "speed.cloudflare.com" && parsed.pathname === "/meta") {
+          return route.fulfill({
+            status: 200,
+            contentType: "application/json",
+            headers: { "access-control-allow-origin": "*" },
+            body: JSON.stringify({ clientIp: "203.0.113.10", country: "US", city: "Testville", asn: 64496, asOrganization: "TestNet" }),
+          });
+        }
+        return route.fulfill({ status: 204 });
+      });
+    }
     await page.goto(path);
     await expect(page.locator("#site-header .brand")).toBeVisible();
     await expect(page.locator("#site-footer .foot-line")).toBeVisible();
@@ -79,6 +93,7 @@ test("theme button cycles System, Light, Dark and the choice survives a reload",
 });
 
 test("the check page fills its list after the first paint", async ({ page }) => {
+  await page.route((url) => url.hostname !== "localhost", (route) => route.fulfill({ status: 204 }));
   await page.goto("");
   const list = page.locator('[data-section="services"]');
   await expect(list).toHaveAttribute("data-state", "ready");

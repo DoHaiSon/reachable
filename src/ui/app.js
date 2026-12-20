@@ -1,15 +1,15 @@
 /**
- * The check page: start controls, the confirmation sheet, then results that
- * fill in as the engine reports them. The start controls are static HTML
- * (src/shell.js), so they show before this module runs. All text is bound to
- * i18n keys, so a language switch during a run updates it in place.
+ * The check page: immediately runs a full check across categories and fills
+ * results in as the engine reports them, alongside the user's current public
+ * IP and network metadata. All text is bound to i18n keys, so a language
+ * switch during a run updates it in place.
  *
- * The engine is passed in: the fake engine for now (src/ui/fake-engine.js),
- * the real one later. Both take start(options, listener) and plan(options).
+ * The engine is passed in: the fake engine for demo mode (src/ui/fake-engine.js),
+ * or the real one (src/engine/run.js). Both take start(options, listener) and plan(options).
  */
 import { bind, currentLang, onLangChange, t } from "../i18n/index.js";
 import {
-  LABEL_LOOK, VERDICT_LOOK, applyEvent, band, cardLabel, createResults, joinNames, monogram, parseHosts,
+  LABEL_LOOK, VERDICT_LOOK, applyEvent, band, cardLabel, createResults, hasClientBlocked, joinNames, monogram,
   servicesOf, sortPlanes, summarize, summaryKey,
 } from "./view.js";
 
@@ -220,119 +220,126 @@ function sheet(doc, className, titleId) {
 }
 
 /**
- * Wire up the check page.
+ * Service icon plate: renders the bundled local icon when available, with a
+ * clean fallback to the colored monogram plate if loading fails.
  *
  * Parameters
  * ----------
  * doc
- *     The document, with the static ``#home`` controls.
+ *     The document.
+ * service
+ *     Service object.
+ *
+ * Returns
+ * -------
+ * The ``<span class="plate">`` element.
+ */
+function servicePlate(doc, service) {
+  const mark = monogram(service.name, service.id);
+  const plate = el(doc, "span", { class: "plate", "aria-hidden": "true" });
+  plate.style.setProperty("--hue", mark.hue);
+  const iconPath = service.icon?.source === "local" && service.icon?.path;
+  if (iconPath) {
+    plate.classList.add("plate-has-icon");
+    const img = el(doc, "img", {
+      class: "plate-img",
+      src: "./" + iconPath,
+      alt: "",
+      width: "32",
+      height: "32",
+      loading: "lazy",
+      decoding: "async",
+    });
+    img.addEventListener("error", () => {
+      plate.classList.remove("plate-has-icon");
+      plate.textContent = mark.letter;
+    }, { once: true });
+    plate.append(img);
+  } else {
+    plate.textContent = mark.letter;
+  }
+  return plate;
+}
+
+/**
+ * Wire up the check page and immediately start a full check.
+ *
+ * Parameters
+ * ----------
+ * doc
+ *     The document.
  * section
  *     The results section (``data-section="services"``).
  * options
  *     engine: object with registry, plan(options) and start(options, listener).
  *     demo: true when the engine plays back made up results, shown as a line.
+ *     categories: optional list of category ids to check (all categories when omitted).
+ *     fetchIpInfo: optional async function({signal}) returning {ok, ip, country, city, asn, org}.
  *
  * Returns
  * -------
- * Controller for tests: confirm(mode), start(mode), results(), openCategory(id), openService(id).
+ * Controller for tests: start(mode), results(), openCategory(id), openService(id), panel, refreshIp().
  */
-export function mountApp(doc, section, { engine, demo = false }) {
+export function mountApp(doc, section, { engine, demo = false, categories = undefined, fetchIpInfo = null }) {
   const win = doc.defaultView;
   const registry = engine.registry;
   const byId = new Map(registry.services.map((s) => [s.id, s]));
-  const home = doc.getElementById("home");
-  const chips = [...home.querySelectorAll(".chip")];
-  const runButtons = [...home.querySelectorAll("[data-run]")];
-  const need = home.querySelector(".run-need");
-  const count = home.querySelector("[data-count]");
-  const hostInput = doc.getElementById("custom-host");
-  const hostError = doc.getElementById("host-error");
 
   let results = null;
   let run = null;
-  let lastMode = "quick";
+  let lastMode = "full";
   let panelView = null;
+  let ipSeq = 0;
+  let ipController = null;
 
-  // ---------- Start controls ----------
-  const chosen = () => chips.filter((c) => c.getAttribute("aria-pressed") === "true").map((c) => c.dataset.cat);
-  const refresh = () => {
-    const n = chosen().length;
-    bind(count, "cats.count", { n, total: chips.length });
-    const someHost = parseHosts(hostInput.value).hosts.length > 0;
-    for (const button of runButtons) button.disabled = n === 0 && !someHost;
-    need.hidden = n > 0 || someHost;
-  };
-  const showHostError = (invalid) => {
-    hostError.hidden = invalid.length === 0;
-    hostInput.setAttribute("aria-invalid", invalid.length ? "true" : "false");
-    if (invalid.length) bind(hostError, "host.invalid", { list: invalid.join(", ") });
-  };
-  for (const chip of chips) {
-    chip.disabled = false;
-    chip.addEventListener("click", () => {
-      chip.setAttribute("aria-pressed", chip.getAttribute("aria-pressed") === "true" ? "false" : "true");
-      refresh();
-    });
+  // ---------- IP info strip ----------
+  const ipBar = el(doc, "div", { class: "card ip-bar", role: "status", "aria-live": "polite", hidden: !fetchIpInfo });
+  bind(ipBar, "ip.label", {}, "aria-label");
+
+  function renderIpLoading() {
+    ipBar.dataset.state = "loading";
+    ipBar.replaceChildren(spriteIcon(doc, "region", 16), bind(el(doc, "span", "ip-text"), "ip.loading"));
   }
-  for (const button of home.querySelectorAll("[data-cats]")) {
-    button.disabled = false;
-    button.addEventListener("click", () => {
-      for (const chip of chips) chip.setAttribute("aria-pressed", String(button.dataset.cats === "all"));
-      refresh();
-    });
+
+  function renderIpUnavailable() {
+    ipBar.dataset.state = "unavailable";
+    ipBar.replaceChildren(spriteIcon(doc, "region", 16), bind(el(doc, "span", "ip-text"), "ip.unavailable"));
   }
-  hostInput.addEventListener("input", () => {
-    if (!hostError.hidden && parseHosts(hostInput.value).invalid.length === 0) showHostError([]);
-    refresh();
-  });
-  hostInput.addEventListener("change", () => showHostError(parseHosts(hostInput.value).invalid));
-  hostInput.addEventListener("keydown", (event) => { if (event.key === "Enter") runButtons[0].click(); });
-  for (const button of runButtons) button.addEventListener("click", () => confirm(button.dataset.run));
 
-  // ---------- Confirmation sheet ----------
-  const confirmSheet = sheet(doc, "confirm", "confirm-title");
-  bind(confirmSheet.title, "confirm.title");
-  const confirmCount = el(doc, "p", "confirm-count");
-  const startButton = el(doc, "button", { type: "button", class: "btn primary", "data-start": "" });
-  const cancelButton = el(doc, "button", { type: "button", class: "btn" });
-  bind(startButton, "confirm.start");
-  bind(cancelButton, "confirm.cancel");
-  confirmSheet.body.append(
-    confirmCount,
-    el(doc, "ul", "confirm-points", bind(el(doc, "li"), "confirm.ip"), bind(el(doc, "li"), "confirm.local")),
-    el(doc, "div", "sheet-actions", cancelButton, startButton),
-  );
-  cancelButton.addEventListener("click", () => closeDialog(confirmSheet.dialog));
-  startButton.addEventListener("click", () => {
-    closeDialog(confirmSheet.dialog);
-    start(lastMode);
-  });
+  function renderIpInfo(info) {
+    ipBar.dataset.state = "ready";
+    const parts = [spriteIcon(doc, "region", 16), el(doc, "span", { class: "ip-addr", text: info.ip })];
+    const loc = [info.city, info.country].filter(Boolean).join(", ");
+    if (loc) parts.push(el(doc, "span", { class: "ip-meta", text: loc }));
+    const isp = info.org && info.asn ? `${info.org} (AS${info.asn})` : info.org || (info.asn ? `AS${info.asn}` : "");
+    if (isp) parts.push(el(doc, "span", { class: "ip-meta ip-org", text: isp }));
+    ipBar.replaceChildren(...parts);
+  }
 
-  /**
-   * Show the confirmation sheet for a run.
-   *
-   * Parameters
-   * ----------
-   * mode
-   *     "quick" or "full".
-   *
-   * Returns
-   * -------
-   * False when the host field holds something that is not a host, else true.
-   */
-  function confirm(mode) {
-    const { hosts, invalid } = parseHosts(hostInput.value);
-    showHostError(invalid);
-    if (invalid.length) {
-      hostInput.focus();
-      return false;
+  function refreshIp() {
+    if (!fetchIpInfo) {
+      ipBar.hidden = true;
+      return;
     }
-    lastMode = mode;
-    const plan = engine.plan({ mode, categories: chosen(), hosts });
-    bind(confirmCount, "confirm.count", { services: plan.services, categories: plan.categories.length });
-    openDialog(confirmSheet.dialog);
-    startButton.focus();
-    return true;
+    ipBar.hidden = false;
+    ipController?.abort();
+    ipController = typeof AbortController === "function" ? new AbortController() : null;
+    const seq = ++ipSeq;
+    renderIpLoading();
+    const settle = (info) => {
+      if (seq !== ipSeq) return;
+      if (info && info.ok && info.ip) renderIpInfo(info);
+      else renderIpUnavailable();
+    };
+    const fail = () => {
+      if (seq !== ipSeq) return;
+      renderIpUnavailable();
+    };
+    try {
+      Promise.resolve(fetchIpInfo(ipController ? { signal: ipController.signal } : {})).then(settle, fail);
+    } catch {
+      fail();
+    }
   }
 
   // ---------- Results ----------
@@ -343,15 +350,16 @@ export function mountApp(doc, section, { engine, demo = false }) {
   const stopButton = el(doc, "button", { type: "button", class: "btn" }, spriteIcon(doc, "stop", 16), bind(el(doc, "span"), "run.stop"));
   const againButton = el(doc, "button", { type: "button", class: "btn primary", hidden: true }, spriteIcon(doc, "again", 16), bind(el(doc, "span"), "run.again"));
   const stoppedNote = bind(el(doc, "p", { class: "stopped-note", hidden: true }), "run.stopped");
+  const blockerWarn = el(doc, "p", { class: "blocker-warn", role: "status", hidden: true },
+    spriteIcon(doc, "warn", 16), bind(el(doc, "span"), "warn.client_blocked"));
   const demoNote = demo ? bind(el(doc, "p", { class: "demo-note", "data-demo": "" }), "run.demo") : null;
   const summaryCard = el(doc, "div", "card summary", demoNote, summaryLine, progress,
-    el(doc, "div", "summary-foot", progressText, el(doc, "div", "summary-actions", stopButton, againButton)), stoppedNote);
-  const customTiles = el(doc, "ul", "tiles");
-  const customBox = el(doc, "section", { class: "custom", hidden: true }, bind(el(doc, "h3", "block-title"), "custom.title"), customTiles);
+    el(doc, "div", "summary-foot", progressText, el(doc, "div", "summary-actions", stopButton, againButton)),
+    stoppedNote, blockerWarn);
   const grid = el(doc, "ul", "cat-grid");
   const gridTitle = bind(el(doc, "h3", "block-title"), "results.grid");
-  const resultsBox = el(doc, "div", { class: "results", hidden: true },
-    bind(el(doc, "h2", "visually-hidden"), "results.title"), summaryCard, customBox, gridTitle, grid);
+  const resultsBox = el(doc, "div", "results",
+    bind(el(doc, "h2", "visually-hidden"), "results.title"), ipBar, summaryCard, gridTitle, grid);
   section.replaceChildren(resultsBox);
 
   // Floating progress pill while the summary card is out of view (third glass surface).
@@ -371,13 +379,7 @@ export function mountApp(doc, section, { engine, demo = false }) {
 
   stopButton.addEventListener("click", () => run?.stop());
   pillStop.addEventListener("click", () => run?.stop());
-  againButton.addEventListener("click", () => {
-    resultsBox.hidden = true;
-    home.hidden = false;
-    results = null;
-    updatePill();
-    runButtons[0].focus();
-  });
+  againButton.addEventListener("click", () => start("full", { focus: true }));
 
   const catName = (id) => t("cat." + id);
   const listParam = (key) => () => joinNames(summarize(results)[key].map(catName), currentLang(), (n) => t("summary.more", { n }));
@@ -398,6 +400,7 @@ export function mountApp(doc, section, { engine, demo = false }) {
     stopButton.hidden = ended;
     againButton.hidden = !ended;
     stoppedNote.hidden = !results.stopped;
+    blockerWarn.hidden = !hasClientBlocked(results);
     gridTitle.hidden = summary.offline;
     grid.hidden = summary.offline;
     resultsBox.dataset.phase = summary.phase;
@@ -463,9 +466,7 @@ export function mountApp(doc, section, { engine, demo = false }) {
     const value = entry ? entry.verdict.verdict : "untested";
     const look = VERDICT_LOOK[value];
     const statusKey = entry ? "verdict." + value : "tile.untested";
-    const mark = monogram(service.name, service.id);
-    const plate = el(doc, "span", { class: "plate", "aria-hidden": "true", text: mark.letter });
-    plate.style.setProperty("--hue", mark.hue);
+    const plate = servicePlate(doc, service);
     const link = el(doc, "a", { class: "tile-link", href: service.homepage, target: "_blank", rel: "noopener noreferrer", "aria-keyshortcuts": entry ? "i" : null },
       plate, el(doc, "span", { class: "tile-name", text: service.name }), badge(doc, look, statusKey));
     bind(link, "tile.link", { name: service.name, status: () => t(statusKey) }, "aria-label");
@@ -479,11 +480,7 @@ export function mountApp(doc, section, { engine, demo = false }) {
     return node;
   }
 
-  const customService = (id) => {
-    const host = id.slice("custom:".length);
-    return { id, name: host, homepage: "https://" + host + "/", geo_restricted: null };
-  };
-  const serviceById = (id) => byId.get(id) || (id.startsWith("custom:") ? customService(id) : null);
+  const serviceById = (id) => byId.get(id) || null;
 
   // ---------- Panel: a category's tiles, or one service's parts ----------
   const panel = sheet(doc, "panel", "panel-title");
@@ -510,7 +507,7 @@ export function mountApp(doc, section, { engine, demo = false }) {
     const services = servicesOf(registry, id);
     const list = el(doc, "ul", "tiles", ...services.map(tile));
     const parts = [head, list];
-    if (results?.ended && services.some((s) => !results.services.has(s.id))) parts.push(bind(el(doc, "p", "panel-note"), "panel.sample"));
+    if (lastMode === "quick" && results?.ended && services.some((s) => !results.services.has(s.id))) parts.push(bind(el(doc, "p", "panel-note"), "panel.sample"));
     panel.body.replaceChildren(...parts);
     openDialog(panel.dialog);
   }
@@ -521,7 +518,7 @@ export function mountApp(doc, section, { engine, demo = false }) {
    * Parameters
    * ----------
    * id
-   *     Service id, or "custom:<host>".
+   *     Service id.
    */
   function openService(id) {
     const service = serviceById(id);
@@ -532,7 +529,7 @@ export function mountApp(doc, section, { engine, demo = false }) {
     panel.back.hidden = !from;
     panel.title.textContent = service.name;
     const { verdict, reason, excluded, confidence } = entry.verdict;
-    const top = el(doc, "div", "panel-sub", badge(doc, VERDICT_LOOK[verdict], "verdict." + verdict));
+    const top = el(doc, "div", "panel-sub", servicePlate(doc, service), badge(doc, VERDICT_LOOK[verdict], "verdict." + verdict));
     if (confidence === "low") top.append(bind(el(doc, "span", "note"), "details.low"));
     const parts = [top];
     if (reason && hasKey("reason." + reason)) parts.push(bind(el(doc, "p", "reason"), "reason." + reason));
@@ -577,17 +574,11 @@ export function mountApp(doc, section, { engine, demo = false }) {
     const change = applyEvent(results, event);
     if (!change) return;
     if (change.kind === "category") updateCard(change.id);
-    if (change.kind === "service" && change.category === "custom") {
-      customBox.hidden = false;
-      const old = customTiles.querySelector(`[data-service="${change.id}"]`);
-      const fresh = tile(serviceById(change.id));
-      if (old) old.replaceWith(fresh);
-      else customTiles.append(fresh);
-    }
     if (change.kind === "service" && panelView && panel.dialog.open) {
       if (panelView.type === "category" && panelView.id === change.category) {
         const old = panel.body.querySelector(`.tile[data-service="${change.id}"]`);
-        old?.replaceWith(tile(serviceById(change.id)));
+        const service = serviceById(change.id);
+        if (old && service) old.replaceWith(tile(service));
       }
     }
     if (change.kind === "category" && panelView?.type === "category" && panelView.id === change.id && panel.dialog.open) {
@@ -599,31 +590,34 @@ export function mountApp(doc, section, { engine, demo = false }) {
   }
 
   /**
-   * Start a run with the chosen categories and hosts.
+   * Start a run across the configured categories (all categories by default)
+   * and refresh the public IP strip.
    *
    * Parameters
    * ----------
    * mode
-   *     "quick" or "full".
+   *     "full" (default) or "quick".
+   * opts
+   *     focus: true to move focus to the summary line and scroll to top.
    *
    * Returns
    * -------
    * The engine's run handle.
    */
-  function start(mode) {
-    const options = { mode, categories: chosen(), hosts: parseHosts(hostInput.value).hosts };
+  function start(mode = "full", { focus = false } = {}) {
+    lastMode = mode;
+    const options = categories?.length ? { mode, categories } : { mode };
     const plan = engine.plan(options);
     results = createResults(plan.categories, plan.services);
     grid.replaceChildren();
-    customTiles.replaceChildren();
-    customBox.hidden = true;
     for (const id of plan.categories) updateCard(id);
     updateSummary();
-    home.hidden = true;
-    resultsBox.hidden = false;
-    summaryLine.setAttribute("tabindex", "-1");
-    summaryLine.focus({ preventScroll: true });
-    win.scrollTo?.({ top: 0 });
+    refreshIp();
+    if (focus) {
+      summaryLine.setAttribute("tabindex", "-1");
+      summaryLine.focus({ preventScroll: true });
+      win.scrollTo?.({ top: 0 });
+    }
     run = engine.start(options, onEvent);
     return run;
   }
@@ -631,14 +625,13 @@ export function mountApp(doc, section, { engine, demo = false }) {
   // Lists joined with the language's own "and" need a redraw on a language change.
   onLangChange(() => { if (results) updateSummary(); });
 
-  refresh();
+  start("full", { focus: false });
   return {
-    confirm,
     start,
     results: () => results,
     openCategory,
     openService,
     panel: panel.dialog,
-    confirmDialog: confirmSheet.dialog,
+    refreshIp,
   };
 }
