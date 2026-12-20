@@ -31,22 +31,6 @@ export default {
   "how.limit3.title": "Minimal analytics",
   "how.limit3.body": "Only anonymous page-view counts run on the live site with Google signals off. Service verdicts, domains, and network details are never sent.",
 
-  "about.highlights.title": "Highlights",
-  "about.hl1.title": "Free & Open Source",
-  "about.hl1.body": "Published under the GPL-3.0-or-later license with no ads, no tracking profiles, and full source code on GitHub.",
-  "about.hl2.title": "Runs Locally",
-  "about.hl2.body": "Delivered as a static site on GitHub Pages with no backend server, no accounts, and no central log of your checks.",
-  "about.hl3.title": "Open Registry",
-  "about.hl3.body": "Tracks 187 services across 18 categories, built from curated open lists and verified against live HTTPS endpoints.",
-  "about.hl4.title": "Cross-Platform",
-  "about.hl4.body": "Designed for desktop and mobile browsers alike, with built-in English and Vietnamese plus Light and Dark themes.",
-
-  "about.credits.title": "Architecture & Open Data",
-  "about.credits.intro": "Reachable relies on browser standards and open community resources rather than proprietary servers:",
-  "about.credits.doh": "Public DNS-over-HTTPS queries via Cloudflare, Google, and AliDNS JSON resolvers.",
-  "about.credits.registry": "Domain datasets informed by v2fly domain-list-community (MIT), Cloudflare Radar, and manual endpoint checks.",
-  "about.credits.icons": "Interface icons by Lucide (ISC), service marks from Simple Icons and official favicons, and connection info via Cloudflare trace.",
-
   "about.links.title": "Author & Links",
   "about.link.author.desc": "Creator & maintainer. Visit author homepage.",
   "about.link.source.title": "GitHub & GPL-3.0",

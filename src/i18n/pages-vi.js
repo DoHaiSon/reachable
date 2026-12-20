@@ -31,22 +31,6 @@ export default {
   "how.limit3.title": "Thống kê tối giản",
   "how.limit3.body": "Trang chính thức chỉ đếm lượt truy cập ẩn danh và đã tắt Google signals. Kết quả kiểm tra, tên miền và thông tin mạng của bạn không bao giờ được gửi đi.",
 
-  "about.highlights.title": "Điểm nổi bật",
-  "about.hl1.title": "Miễn phí & Mã nguồn mở",
-  "about.hl1.body": "Phát hành theo giấy phép GPL-3.0-or-later, không quảng cáo, không theo dõi người dùng và công khai toàn bộ mã nguồn trên GitHub.",
-  "about.hl2.title": "Chạy cục bộ trên trình duyệt",
-  "about.hl2.body": "Vận hành dưới dạng trang tĩnh trên GitHub Pages, không có máy chủ trung gian, không cần tài khoản và không lưu nhật ký kiểm tra.",
-  "about.hl3.title": "Danh sách dịch vụ mở",
-  "about.hl3.body": "Theo dõi 187 dịch vụ thuộc 18 danh mục, được tổng hợp từ các danh sách mở và kiểm chứng trực tiếp qua HTTPS.",
-  "about.hl4.title": "Đa nền tảng",
-  "about.hl4.body": "Thiết kế thân thiện cho cả máy tính lẫn điện thoại, hỗ trợ sẵn tiếng Anh, tiếng Việt cùng giao diện Sáng và Tối.",
-
-  "about.credits.title": "Kiến trúc & Dữ liệu mở",
-  "about.credits.intro": "Reachable dựa trên các tiêu chuẩn trình duyệt và nguồn dữ liệu mở từ cộng đồng thay vì máy chủ riêng:",
-  "about.credits.doh": "Truy vấn DNS-over-HTTPS công khai qua API JSON của Cloudflare, Google và AliDNS.",
-  "about.credits.registry": "Danh sách tên miền tham khảo từ v2fly domain-list-community (MIT), Cloudflare Radar và quá trình kiểm chứng thủ công.",
-  "about.credits.icons": "Biểu tượng giao diện từ Lucide (ISC), logo dịch vụ từ Simple Icons và favicon chính thức, thông tin kết nối từ ipwho.is, DB-IP và Cloudflare.",
-
   "about.links.title": "Tác giả & Liên kết",
   "about.link.author.desc": "Tác giả và người duy trì dự án. Truy cập trang chủ của tác giả.",
   "about.link.source.title": "GitHub & GPL-3.0",

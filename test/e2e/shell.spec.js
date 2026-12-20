@@ -74,8 +74,8 @@ for (const [path] of PAGES) {
       const heroBox = await heroSvg.boundingBox();
       expect(heroBox.width).toBeGreaterThan(0);
       expect(heroBox.height).toBeGreaterThan(0);
-      await expect(page.locator(".highlights-grid > li")).toHaveCount(4);
-      await expect(page.locator(".credits-card")).toBeVisible();
+      await expect(page.locator(".highlights-grid")).toHaveCount(0);
+      await expect(page.locator(".credits-card")).toHaveCount(0);
       await expect(page.locator(".links-grid > a")).toHaveCount(3);
       expect(await page.evaluate(() => document.body.innerText)).not.toMatch(/filedrop|file drop/i);
     }

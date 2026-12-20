@@ -39,19 +39,6 @@ const HOW_LIMITS = [
   ["server", "how.limit3.title", "how.limit3.body"],
 ];
 
-const ABOUT_HIGHLIGHTS = [
-  ["scale", "about.hl1.title", "about.hl1.body"],
-  ["lock", "about.hl2.title", "about.hl2.body"],
-  ["layers", "about.hl3.title", "about.hl3.body"],
-  ["globe", "about.hl4.title", "about.hl4.body"],
-];
-
-const ABOUT_CREDITS = [
-  ["globe", "about.credits.doh"],
-  ["layers", "about.credits.registry"],
-  ["code", "about.credits.icons"],
-];
-
 /**
  * Animated pipeline SVG illustrating Reachable's end-to-end probe flow.
  *
@@ -387,8 +374,8 @@ export function howContentHtml({ text, icon }) {
 }
 
 /**
- * Full content sections for ``about.html``: animated privacy diagram,
- * highlights grid, architecture & open data credits, and author & project links.
+ * Full content sections for ``about.html``: animated privacy diagram and
+ * author & project links.
  *
  * Parameters
  * ----------
@@ -397,7 +384,7 @@ export function howContentHtml({ text, icon }) {
  *
  * Returns
  * -------
- * The visual privacy section plus three ``<section class="wrap info-section">`` blocks.
+ * The visual privacy section plus one ``<section class="wrap info-section">`` block.
  */
 export function aboutContentHtml({
   text,
@@ -408,20 +395,6 @@ export function aboutContentHtml({
   REPO_URL = "https://github.com/DoHaiSon/reachable",
   DISCLAIMER_URL = "https://github.com/DoHaiSon/reachable/blob/master/DISCLAIMER.md",
 }) {
-  const highlights = ABOUT_HIGHLIGHTS.map(
-    ([ic, titleKey, bodyKey]) =>
-      `<li class="card info-card highlight-card">`
-      + `<div class="info-card-head"><span class="info-glyph">${icon(ic, 20)}</span>`
-      + `${text("h3", titleKey, 'class="info-card-title"')}</div>`
-      + `${text("p", bodyKey, 'class="info-card-body"')}`
-      + `</li>`,
-  ).join("");
-
-  const credits = ABOUT_CREDITS.map(
-    ([ic, key]) =>
-      `<li class="credits-item"><span class="info-glyph">${icon(ic, 18)}</span>${text("span", key)}</li>`,
-  ).join("");
-
   const linkCard = (href, ic, titleMarkup, descKey, rel = "noopener") =>
     `<a class="card info-card link-card" href="${escapeHtml(href)}" target="_blank" rel="${rel}">`
     + `<div class="link-card-head"><span class="info-glyph">${icon(ic, 20)}</span>`
@@ -438,14 +411,6 @@ export function aboutContentHtml({
     `<section class="wrap visual-section">`
     + `<figure class="card visual-stage">${aboutPrivacySvg(text)}`
     + `${text("figcaption", "about.diag.caption", 'class="visual-caption"')}</figure>`
-    + `</section>`
-    + `<section class="wrap info-section">`
-    + `${text("h2", "about.highlights.title", 'class="info-title"')}`
-    + `<ul class="highlights-grid">${highlights}</ul>`
-    + `</section>`
-    + `<section class="wrap info-section">`
-    + `${text("h2", "about.credits.title", 'class="info-title"')}`
-    + `<div class="card credits-card">${text("p", "about.credits.intro", 'class="credits-intro"')}<ul class="credits-list">${credits}</ul></div>`
     + `</section>`
     + `<section class="wrap info-section">`
     + `${text("h2", "about.links.title", 'class="info-title"')}`

@@ -148,8 +148,9 @@ describe("static shell", () => {
     expect(howHtml).toContain('class="legend-grid"');
     expect(howHtml).toContain('class="limits-grid"');
     const aboutHtml = renderShell(readFileSync(join(ROOT, "about.html"), "utf8"));
-    expect(aboutHtml).toContain('class="highlights-grid"');
-    expect(aboutHtml).toContain('class="card credits-card"');
+    expect(aboutHtml).toContain("about-privacy-svg");
+    expect(aboutHtml).not.toContain("highlights-grid");
+    expect(aboutHtml).not.toContain("credits-card");
     expect(aboutHtml).toContain('class="links-grid"');
   });
 
