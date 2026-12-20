@@ -1,5 +1,107 @@
-# Reachable
+<p align="center">
+  <img src="public/favicon.svg" width="80" height="80" alt="Reachable logo">
+</p>
 
-Check which services your network lets through, right in your browser.
+<h1 align="center">Reachable</h1>
 
-Licence: [GPL-3.0-or-later](LICENSE). See the [disclaimer](DISCLAIMER.md).
+<p align="center">
+  Check which services your network lets through, right in your browser.<br>
+  <a href="https://dohaison.github.io/reachable/"><b>Open Reachable</b></a> ·
+  <a href="https://dohaison.github.io/reachable/how.html">How it works</a> ·
+  <a href="https://dohaison.github.io/reachable/about.html">About</a> ·
+  <a href="DISCLAIMER.md">Disclaimer</a>
+</p>
+
+<p align="center">
+  <a href="https://github.com/DoHaiSon/reachable/actions/workflows/build-site.yml"><img alt="Build and deploy" src="https://img.shields.io/github/actions/workflow/status/DoHaiSon/reachable/build-site.yml?branch=master&style=flat-square&label=deploy"></a>
+  <a href="https://dohaison.github.io/reachable/"><img alt="Live" src="https://img.shields.io/badge/site-live-0a7cff?style=flat-square"></a>
+  <a href="LICENSE"><img alt="License: GPL v3" src="https://img.shields.io/badge/license-GPLv3-blue?style=flat-square"></a>
+</p>
+
+<p align="center">
+  <img src="https://dohaison.github.io/reachable/og/index.png" alt="Reachable: check which services your network lets through" width="600">
+</p>
+
+## Features
+
+- 🌐 **187 services in 18 categories:** social, messaging, AI, video, shopping, games, finance, crypto, news, search, office, storage, dev, academic, music, meetings, remote and Vietnamese public services, with 180 bundled icons.
+- 🔒 **100% in-browser:** static site on GitHub Pages with no backend server, no account, and no logs of your checks.
+- 🛡️ **Ad-blocker aware:** detects instant local browser aborts (`client_blocked`) so ad blockers and tracking protection are not misread as network blocks.
+- 🌍 **AI region-refusal detection:** distinguishes country/region refusals from network blocks using static `blocked_regions` policies and live CORS checks for OpenAI, Gemini and Claude.
+- 📡 **UDP/STUN check:** reports `HTTPS` and `UDP` transport status alongside your public connection details.
+- 🚧 **Captive-portal & intercept canary:** probes an RFC 6761 `.invalid` canary host to flag proxies or portals that answer every domain.
+- 🗣️ **English & Vietnamese:** switch languages in place without reloading.
+- 🌗 **Light & dark themes:** Liquid Glass UI following System, Light or Dark mode.
+
+## Use it
+
+1. Open [Reachable](https://dohaison.github.io/reachable/). The check starts automatically from your browser (append `?demo` to replay sample data without sending probes).
+2. Watch the summary and category cards fill in as services are checked, or select a category to inspect individual services and their planes.
+3. Read [How it works](https://dohaison.github.io/reachable/how.html) for what each status means and the limits of browser-based checks.
+
+## How it checks
+
+1. **Baseline & canary:** probes four independent control hosts (`connectivitycheck.gstatic.com`, `www.cloudflare.com`, `www.microsoft.com`, `www.apple.com`) to measure median baseline latency and confirm connectivity, plus an RFC 6761 `.invalid` canary to detect captive portals or intercepting proxies.
+2. **Parallel browser probes:** sends cold `HTTPS`, WebSocket (`WSS`), and `STUN` (`UDP`) probes across up to five planes per service (`web`, `auth`, `api`, `data`, `realtime`) with adaptive timeouts and path fallbacks (`/favicon.ico`, `/robots.txt`, `/`).
+3. **Verdicts & guards:** cross-checks public DNS-over-HTTPS (Cloudflare, Google, AliDNS), flags local ad-blocker aborts as `unknown` (`client_blocked`), and separates AI region refusals from network blocks.
+
+Browsers cannot read your local DNS resolver, send raw ICMP pings, or probe plain HTTP from an HTTPS page. Results are a guide, not proof.
+
+## Develop
+
+```sh
+npm ci
+npm run dev                        # site at http://localhost:5173/reachable/
+npm test                           # unit tests (Vitest)
+npm run build                      # build dist/ with OG images, robots.txt and sitemap.xml
+npx playwright install chromium
+npm run test:e2e                   # browser smoke tests on the built site
+npm run verify:live                # live + simulated accuracy checks against dist/
+```
+
+Python tools for maintaining the service registry and bundled icons (requires PyYAML for `build_registry.py`):
+
+```sh
+python3 tools/build_registry.py            # rebuild public/registry/registry.json
+python3 tools/build_registry.py --check    # verify registry.json matches services.yaml
+python3 tools/fetch_icons.py --registry registry/services.yaml --report report.json --save public/icons
+pytest tools/tests                         # Python tool tests
+```
+
+`npm run build` writes the static site to `dist/`, including the 1200 × 630 share images in `dist/og/`, `robots.txt` and `sitemap.xml` generated by [tools/og/plugin.js](tools/og/plugin.js).
+
+## Project layout
+
+```
+index.html  how.html  about.html   the three pages
+src/
+  engine/     probe engine, baseline/canary, DoH, region refusal, scheduler, verdicts, IP info
+  ui/         check page UI, category modal, styles, sample registry and demo playback
+  i18n/       English and Vietnamese dictionaries
+  bg.js  gtag.js  page.js  pages-content.js  shell.js  theme.js
+public/
+  favicon.svg  theme.js  icons/ (180 service icons)  registry/registry.json
+registry/
+  services.yaml   source of truth for services, categories, hosts and flags
+tools/
+  build_registry.py  fetch_icons.py  verify_live.mjs
+  og/             build-time social preview generator, Inter fonts and Vite plugin
+  tests/          pytest tests for the Python tools
+test/
+  unit/       Vitest unit tests
+  e2e/        Playwright browser tests
+  fixtures/   shared statistical test fixtures
+spikes/       prototype experiments (summarised in SPIKES.md)
+.github/      PR checks (pr-tests.yml) and Pages deploy (build-site.yml)
+```
+
+## Adding a service
+
+1. Add an entry to [registry/services.yaml](registry/services.yaml) under its category, keeping `popularity_rank` sequential (`1, 2, 3, ...`) from most to least popular within that category. Set `homepage` to an `https://` URL and list one or more `hosts` with `plane` (`web`, `auth`, `api`, `data` or `realtime`). Add `needs_udp: true` or `blocked_regions` when applicable.
+2. Download or verify its icon in `public/icons/` with `python3 tools/fetch_icons.py --registry registry/services.yaml --report report.json --save public/icons` (optional; missing icons fall back to a monogram).
+3. Rebuild the JSON registry with `python3 tools/build_registry.py`.
+4. Verify with `python3 tools/build_registry.py --check`, `pytest tools/tests`, and `npm test`.
+
+## Licence and disclaimer
+
+Copyright (C) 2026 [Do Hai Son](https://dohaison.github.io/). Free software under the [GNU GPL v3 or later](LICENSE). Results are a guide, not proof; service names and icons belong to their owners. See the [Disclaimer](DISCLAIMER.md).

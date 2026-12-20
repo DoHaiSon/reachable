@@ -35,6 +35,13 @@
 - Full-screen splash loading page: static `#splash` overlay on the check page (`src/shell.js`) with an animated working-person desk SVG, rotating natural loading phrases, progress bar, and subtle Skip (`Open now`) button while checks start immediately underneath.
 - Always-interactive desktop canvas & mobile 60fps perf: desktop canvas stays mouse-reactive even with OS `prefers-reduced-motion` (calm `0.25x` ambient drift, boosted spotlight/link contrast), pauses while any `<dialog open>` is visible, and renders one static frame on coarse-pointer/mobile screens; mobile bottom sheets disable `backdrop-filter`, add CSS containment, and throttle drag-to-close with `requestAnimationFrame` gated on `scrollTop <= 0`.
 
+## Phase 5 (Docs & social preview): done
+
+- Build-time SEO and social preview cards (`tools/og/plugin.js` + bundled Inter OFL fonts): per-page 1200 × 630 PNG cards (`dist/og/index.png`, `how.png`, `about.png`), Open Graph, Twitter Card, canonical, `image_src`, JSON-LD `WebApplication`, `robots.txt` and `sitemap.xml`, keeping CSP intact.
+- Neutralised `src/gtag.js` comments and `test/unit/gtag.test.js` wording while keeping the shared measurement ID and privacy-safe `TAG_CONFIG`.
+- Rewrote `README.md` with badges, live links, preview card, features, usage, check overview, development commands, project layout, and adding-a-service guide.
+- Added unit tests in `test/unit/og.test.js` covering head tags, build output PNG dimensions, CSP, `robots.txt` and `sitemap.xml`.
+
 ## Next week
 
 - User checks: S4 VPN, S13 on a real phone, S14 GA Realtime.
