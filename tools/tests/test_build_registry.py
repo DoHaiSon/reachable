@@ -287,3 +287,33 @@ def test_capability_unverified_step():
     assert steps[-1]["unverified"] is True
     src["capabilities"][0]["steps"][-1]["unverified"] = "yes"
     assert "unverified must be true or false" in problems_of(src)
+
+
+def test_local_icon_detection(tmp_path):
+    icons = tmp_path / "icons"
+    icons.mkdir()
+    (icons / "s-social.svg").write_text("<svg/>", encoding="utf-8")
+    (icons / "s-messaging.png").write_bytes(b"\x89PNG\r\n\x1a\n")
+    (icons / "s-messaging.ico").write_bytes(b"\x00\x00\x01\x00")
+    (icons / "s-ai.webp").write_bytes(b"RIFF\x00\x00\x00\x00WEBP")
+    (icons / "s-video.ico").write_bytes(b"\x00\x00\x01\x00")
+    (icons / "s-shopping.jpg").write_bytes(b"\xff\xd8\xff")
+    (icons / "s-games.png").write_bytes(b"")
+
+    reg = br.build(minimal_source(), NOW, icons_dir=str(icons))
+    by_id = {s["id"]: s["icon"] for s in reg["services"]}
+    assert by_id["s-social"] == {"source": "local", "path": "icons/s-social.svg"}
+    assert by_id["s-messaging"] == {"source": "local", "path": "icons/s-messaging.png"}
+    assert by_id["s-ai"] == {"source": "local", "path": "icons/s-ai.webp"}
+    assert by_id["s-video"] == {"source": "local", "path": "icons/s-video.ico"}
+    assert by_id["s-shopping"] == {"source": "local", "path": "icons/s-shopping.jpg"}
+    assert by_id["s-games"] == {"source": "monogram"}
+    assert by_id["s-finance"] == {"source": "monogram"}
+
+    source = tmp_path / "services.yaml"
+    output = tmp_path / "registry.json"
+    source.write_text(yaml.safe_dump(minimal_source()), encoding="utf-8")
+    assert br.main(["--source", str(source), "--output", str(output), "--icons-dir", str(icons)]) == 0
+    written = {s["id"]: s["icon"] for s in json.loads(output.read_text(encoding="utf-8"))["services"]}
+    assert written["s-social"] == {"source": "local", "path": "icons/s-social.svg"}
+    assert written["s-finance"] == {"source": "monogram"}

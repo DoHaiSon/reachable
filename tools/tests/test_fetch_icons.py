@@ -226,6 +226,85 @@ class FlowTests(unittest.TestCase):
         self.assertEqual(summary["by_step"], {"2": 1, "1": 1})
         self.assertEqual(summary["by_category"]["b"], {"total": 2, "ok": 0})
 
+    def test_fallback_google_and_duckduckgo(self):
+        """Blocked or missing pages fall back to Google 64px PNG and then DuckDuckGo >= 32px."""
+        blocked = FakeClient({
+            "https://www.google.com/s2/favicons?domain=blocked.test&sz=64": png_bytes(64, 64),
+        })
+        res = fi.fetch_service_icon(blocked, "https://blocked.test/", fallback=True)
+        self.assertEqual((res["status"], res["step"], res["format"], res["edge"]),
+                         ("ok", "fallback_google", "png", 64))
+
+        ddg_only = FakeClient({
+            "https://www.google.com/s2/favicons?domain=smallg.test&sz=64": png_bytes(16, 16),
+            "https://icons.duckduckgo.com/ip3/smallg.test.ico": ico_bytes([32]),
+        })
+        res2 = fi.fetch_service_icon(ddg_only, "https://smallg.test/", fallback=True)
+        self.assertEqual((res2["status"], res2["step"], res2["format"], res2["edge"]),
+                         ("ok", "fallback_ddg", "ico", 32))
+
+        parent_fb = FakeClient({
+            "https://www.google.com/s2/favicons?domain=sub.example.test&sz=64": png_bytes(16, 16),
+            "https://www.google.com/s2/favicons?domain=example.test&sz=64": png_bytes(64, 64),
+        })
+        res3 = fi.fetch_service_icon(parent_fb, "https://sub.example.test/", fallback=True)
+        self.assertEqual((res3["status"], res3["step"], res3["edge"]), ("ok", "fallback_google", 64))
+        self.assertEqual(list(fi._fallback_hosts("dichvucong.gov.vn")), ["dichvucong.gov.vn"])
+        self.assertEqual(list(fi._fallback_hosts("thuedientu.gdt.gov.vn")), ["thuedientu.gdt.gov.vn", "gdt.gov.vn"])
+
+    def test_rejects_unsafe_svg_and_oversized_raster(self):
+        """Unsafe SVGs and >max_save_bytes icons are skipped in favor of smaller/fallback icons."""
+        pages = {
+            "https://s.test/": (
+                b'<link rel="icon" type="image/svg+xml" href="/bad.svg">'
+                b'<link rel="apple-touch-icon" href="/huge.png">'
+                b'<link rel="icon" href="/good.png">'
+            ),
+            "https://s.test/bad.svg": b'<svg onload="alert(1)"></svg>',
+            "https://s.test/huge.png": png_bytes(512, 512) + b"\x00" * 160_000,
+            "https://s.test/good.png": png_bytes(64, 64),
+        }
+        res = fi.fetch_service_icon(FakeClient(pages), "https://s.test/", fallback=True)
+        self.assertEqual((res["status"], res["step"], res["icon_url"]),
+                         ("ok", 4, "https://s.test/good.png"))
+
+    def test_concurrent_run_saves_icons(self):
+        """run() with workers > 1 saves icons and preserves service order."""
+        import io
+        import tempfile
+        pages = {
+            "https://a.test/": b'<link rel="icon" type="image/svg+xml" href="/a.svg">',
+            "https://a.test/a.svg": b'<svg xmlns="http://www.w3.org/2000/svg"/>',
+            "https://www.google.com/s2/favicons?domain=b.test&sz=64": png_bytes(64, 64),
+        }
+        rows = [
+            {"id": "svc-a", "name": "A", "category": "dev", "homepage": "https://a.test/"},
+            {"id": "svc-b", "name": "B", "category": "dev", "homepage": "https://b.test/"},
+        ]
+        with tempfile.TemporaryDirectory() as tmp:
+            report = fi.run(rows, FakeClient(pages), save_dir=tmp, log=io.StringIO(), workers=2, fallback=True)
+            self.assertEqual([s["id"] for s in report["services"]], ["svc-a", "svc-b"])
+            self.assertEqual(report["summary"]["usable"], 2)
+            self.assertTrue(os.path.isfile(os.path.join(tmp, "svc-a.svg")))
+            self.assertTrue(os.path.isfile(os.path.join(tmp, "svc-b.png")))
+
+    def test_load_services_csv_and_yaml(self):
+        """load_services reads both CSV and YAML registries."""
+        import tempfile
+        with tempfile.TemporaryDirectory() as tmp:
+            csv_path = os.path.join(tmp, "s.csv")
+            with open(csv_path, "w", encoding="utf-8") as handle:
+                handle.write("id,name,category,homepage\nfb,Facebook,social,https://facebook.com/\n")
+            self.assertEqual(fi.load_services(csv_path)[0]["id"], "fb")
+            try:
+                import yaml  # noqa: F401
+            except ImportError:
+                return
+            yaml_path = os.path.join(tmp, "s.yaml")
+            with open(yaml_path, "w", encoding="utf-8") as handle:
+                handle.write("services:\n  - {id: fb, name: Facebook, category: social, homepage: 'https://facebook.com/'}\n")
+            self.assertEqual(fi.load_services(yaml_path)[0]["id"], "fb")
+
 
 class PoliteClientTests(unittest.TestCase):
     """Robots handling without network."""
