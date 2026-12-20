@@ -65,14 +65,14 @@ describe("probeHost over https", () => {
     expect(fetchImpl.calls[0].init).toMatchObject({ mode: "no-cors", cache: "no-store", credentials: "omit", referrerPolicy: "no-referrer" });
   });
 
-  it("retries a default path failure with /robots.txt after 300 ms", async () => {
+  it("retries a default path failure with /robots.txt after 120 ms", async () => {
     const fetchImpl = fakeFetch([{ delay: 50, ok: false }, { delay: 80, ok: true }]);
     const result = await settle(probeHost(web, { fetchImpl, now, timeoutMs: 3000 }), 1000);
     expect(result).toMatchObject({ outcome: "ok", attempt: 2, t_ms: 80, hint: null });
     expect(fetchImpl.calls).toHaveLength(2);
     expect(fetchImpl.calls[0].url).toBe("https://www.example.com/favicon.ico");
     expect(fetchImpl.calls[1].url).toBe("https://www.example.com/robots.txt");
-    expect(fetchImpl.calls[1].at - fetchImpl.calls[0].at).toBe(350);
+    expect(fetchImpl.calls[1].at - fetchImpl.calls[0].at).toBe(170);
   });
 
   it("falls back to / when /favicon.ico and /robots.txt both fail", async () => {
@@ -168,6 +168,35 @@ describe("probeHost over https", () => {
       getResourceCount: () => 10,
     }), 100);
     expect(existing).toMatchObject({ outcome: "fail", hint: "fast_fail" });
+  });
+
+  it("detects client_blocked relative to baseline r0 without flagging real failures", async () => {
+    const check = async (duration, r0, delay = 5) => {
+      let calls = 0;
+      const fetchImpl = fakeFetch([{ delay, ok: false }]);
+      return settle(probeHost(web, {
+        fetchImpl, now, timeoutMs: 3000, r0, retry: false,
+        getResourceEntries: () => (calls++ === 0 ? [] : [{ duration }]),
+        getResourceCount: () => 10,
+      }), 100);
+    };
+
+    // High baseline RTT: cap threshold at 8 ms.
+    expect(await check(7.5, 100)).toMatchObject({ outcome: "fail", hint: "client_blocked" });
+    expect(await check(8, 100)).toMatchObject({ outcome: "fail", hint: "fast_fail" });
+    expect(await check(12, 100)).toMatchObject({ outcome: "fail", hint: "fast_fail" });
+
+    // Moderate baseline RTT: threshold is r0 * 0.25 (5 ms when r0 = 20).
+    expect(await check(4.5, 20)).toMatchObject({ outcome: "fail", hint: "client_blocked" });
+    expect(await check(5, 20)).toMatchObject({ outcome: "fail", hint: "fast_fail" });
+
+    // Tiny or missing baseline RTT: never flag non-zero durations.
+    expect(await check(1, 14)).toMatchObject({ outcome: "fail", hint: "fast_fail" });
+    expect(await check(1, null)).toMatchObject({ outcome: "fail", hint: "fast_fail" });
+    expect(await check(1, undefined)).toMatchObject({ outcome: "fail", hint: "fast_fail" });
+
+    // Slow failure (>= CLIENT_BLOCK_MS) is never client_blocked.
+    expect(await check(2, 100, 50)).toMatchObject({ outcome: "fail", hint: "fast_fail" });
   });
 
   it("gives dns_silent for failures at 8 s and later", async () => {

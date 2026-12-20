@@ -197,3 +197,39 @@ describe("client_blocked verdicts", () => {
       .toEqual({ verdict: "partial", reason: "some_planes_fail", excluded: false, confidence: "high" });
   });
 });
+
+describe("regionRejected and udpBlocked verdicts", () => {
+  it("lists provider_rejects and udp_blocked in REASONS", () => {
+    expect(REASONS).toContain("provider_rejects");
+    expect(REASONS).toContain("udp_blocked");
+  });
+
+  it("returns provider_rejects when ok or partial and regionRejected is true", () => {
+    expect(serviceVerdict({ planes: OK, regionRejected: true }))
+      .toEqual({ verdict: "provider_rejects", reason: "provider_rejects", excluded: false, confidence: "high" });
+    const partial = { web: [probe("chatgpt.com", "ok")], api: [probe("api.openai.com", "fail", "api")] };
+    expect(serviceVerdict({ planes: partial, regionRejected: true }))
+      .toEqual({ verdict: "provider_rejects", reason: "provider_rejects", excluded: false, confidence: "high" });
+    const clientPartial = {
+      web: [probe("chatgpt.com", "ok")],
+      data: [{ ...probe("cdn.openai.com", "fail", "data"), hint: "client_blocked" }],
+    };
+    expect(serviceVerdict({ planes: clientPartial, regionRejected: true }))
+      .toEqual({ verdict: "provider_rejects", reason: "provider_rejects", excluded: false, confidence: "high" });
+    expect(serviceVerdict({ planes: OK, regionRejected: true, udpBlocked: true }))
+      .toEqual({ verdict: "provider_rejects", reason: "provider_rejects", excluded: false, confidence: "high" });
+  });
+
+  it("does not turn a full failure into provider_rejects", () => {
+    expect(serviceVerdict({ planes: FAIL, r: R_OK, d: D_OK, snapshotAgeDays: 0, regionRejected: true }))
+      .toEqual({ verdict: "blocked", reason: "blocked_here", excluded: false, confidence: "high" });
+  });
+
+  it("returns partial udp_blocked when browser is ok and udpBlocked is true", () => {
+    expect(serviceVerdict({ planes: OK, udpBlocked: true }))
+      .toEqual({ verdict: "partial", reason: "udp_blocked", excluded: false, confidence: "high" });
+    expect(serviceVerdict({ planes: FAIL, udpBlocked: true }))
+      .toEqual({ verdict: "blocked", reason: "blocked_no_reference", excluded: false, confidence: "low" });
+  });
+});
+

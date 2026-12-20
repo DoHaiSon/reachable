@@ -28,6 +28,8 @@ export const REASONS = [
   "domain_gone",
   "domain_not_found",
   "client_blocked",
+  "provider_rejects",
+  "udp_blocked",
 ];
 
 /**
@@ -168,21 +170,35 @@ function makeVerdict(verdict, reason, confidence, excluded = false) {
  * input
  *     Object with ``planes`` (plane name to ProbeResult list), ``r`` (runner
  *     snapshot entry or null), ``d`` (DohResult, list of them, or null),
- *     ``snapshotAgeDays`` and ``geoRestricted`` (country code or null).
+ *     ``snapshotAgeDays``, ``geoRestricted`` (country code or null),
+ *     ``regionRejected`` (boolean) and ``udpBlocked`` (boolean).
  *
  * Returns
  * -------
  * Verdict object ``{verdict, reason, excluded, confidence}``.
  */
 export function serviceVerdict(input) {
-  const { planes, r = null, d = null, snapshotAgeDays = null, geoRestricted = null } = input || {};
+  const {
+    planes,
+    r = null,
+    d = null,
+    snapshotAgeDays = null,
+    geoRestricted = null,
+    regionRejected = false,
+    udpBlocked = false,
+  } = input || {};
   const browser = browserOutcome(planes);
   const runner = runnerReference(r, snapshotAgeDays, geoRestricted);
   const doh = dohOutcome(d);
 
   if (browser.outcome === "unknown") return makeVerdict("unknown", "not_tested", "low");
 
+  if (regionRejected === true && (browser.outcome === "ok" || browser.outcome === "partial")) {
+    return makeVerdict("provider_rejects", "provider_rejects", "high");
+  }
+
   if (browser.outcome === "ok") {
+    if (udpBlocked === true) return makeVerdict("partial", "udp_blocked", "high");
     return makeVerdict("ok", runner === "fail" ? "runner_blocked" : "reachable", "high");
   }
 

@@ -127,6 +127,7 @@ export default {
   "reason.steps_unknown": "Not enough steps answered to tell",
   "reason.provider_rejects": "The provider refuses requests from this region",
   "reason.step_blocked": "A required step did not answer",
+  "reason.udp_blocked": "Web portal answered, but this network blocks UDP traffic, so remote sessions, VPNs, or calls may fail to connect",
   "verdict.ok": "Reachable",
   "verdict.partial": "Partial",
   "verdict.blocked": "Blocked",

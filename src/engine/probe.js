@@ -8,7 +8,7 @@
  * HTTPS: an opaque no-cors response means TCP, TLS and HTTP all passed, any
  * HTTP status counts. Requests use cache: "no-store" without a random query
  * string so WAFs do not challenge them. When a default HTTPS target fails
- * before the timeout, /robots.txt and then / are tried after 300 ms pauses so
+ * before the timeout, /robots.txt and then / are tried after 120 ms pauses so
  * CORP headers or WAF rules on /favicon.ico do not cause false failures. An
  * explicit target.path or ws target is retried once on the same path. A
  * timeout is not retried, a silent drop already costs up to 12 s.
@@ -147,14 +147,16 @@ function readEntries(fn, url) {
  *     Probed URL.
  * env
  *     Full probe context.
+ * r0
+ *     Network baseline round trip in milliseconds, or null/undefined.
  *
  * Returns
  * -------
- * true when tMs < CLIENT_BLOCK_MS and either no new ResourceTiming entry was
- * recorded (while below the buffer safe limit) or the new entry has
- * duration === 0.
+ * true when tMs < CLIENT_BLOCK_MS and any of: no new ResourceTiming entry was
+ * recorded (while below the buffer safe limit), the new entry has
+ * duration === 0, or r0 >= 15 and entry.duration < min(8, r0 * 0.25).
  */
-function isClientBlocked(tMs, beforeCount, totalBefore, url, env) {
+function isClientBlocked(tMs, beforeCount, totalBefore, url, env, r0 = null) {
   if (beforeCount === null || !Number.isFinite(tMs) || tMs >= CLIENT_BLOCK_MS) return false;
   const after = readEntries(env.getResourceEntries, url);
   if (!after) return false;
@@ -163,7 +165,12 @@ function isClientBlocked(tMs, beforeCount, totalBefore, url, env) {
     return totalBefore === null || totalBefore < RESOURCE_BUFFER_SAFE_LIMIT;
   }
   const entry = added[added.length - 1];
-  return Boolean(entry && entry.duration === 0);
+  if (!entry) return false;
+  if (entry.duration === 0) return true;
+  return Number.isFinite(r0)
+    && r0 >= 15
+    && Number.isFinite(entry.duration)
+    && entry.duration < Math.min(8, r0 * 0.25);
 }
 
 /**
@@ -333,7 +340,7 @@ export async function probeHost(target, ctx = {}) {
     result = await timedAttempt(makeAttempt(url, env), timeoutMs, env);
     attempt = i + 1;
     if (result.outcome === "fail" && checkPerf) {
-      result.client_blocked = isClientBlocked(result.t_ms, beforeCount, totalBefore, url, env);
+      result.client_blocked = isClientBlocked(result.t_ms, beforeCount, totalBefore, url, env, ctx.r0);
     }
     if (result.outcome !== "fail") break;
   }

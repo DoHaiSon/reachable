@@ -1,5 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { DNS_SILENT_MS, MAX_TIMEOUT_MS, MIN_TIMEOUT_MS, hintFor, timeoutFor } from "../../../src/engine/timing.js";
+import { DNS_SILENT_MS, MAX_TIMEOUT_MS, MIN_TIMEOUT_MS, RETRY_DELAY_MS, hintFor, timeoutFor } from "../../../src/engine/timing.js";
+
+describe("timing defaults", () => {
+  it("uses a 120 ms retry delay", () => {
+    expect(RETRY_DELAY_MS).toBe(120);
+  });
+});
 
 describe("timeoutFor", () => {
   it("is 3 s on a fast network", () => {

@@ -261,7 +261,7 @@ export function buildClusters(services, hostsByService) {
  *     mode: "quick" (sampling within the budget) or "full" (every service).
  *     categories: category ids to run, all registry categories by default.
  *     budgetMs: time budget of quick mode, 30000 by default.
- *     maxConcurrency: starting and highest number of probes in flight, 12 by default.
+ *     maxConcurrency: starting and highest number of probes in flight, 20 by default.
  *     now: clock in milliseconds, Date.now by default.
  *     onUpdate: function(state, event) called when a category changes; state is a
  *         CategoryState and event is {serviceId, result} or null when the run ends.
@@ -280,7 +280,7 @@ export function createRun(options) {
     mode = "quick",
     categories,
     budgetMs = 30000,
-    maxConcurrency = 12,
+    maxConcurrency = 20,
     now = () => Date.now(),
     onUpdate = () => {},
     setTimer = (fn, ms) => setTimeout(fn, ms),
