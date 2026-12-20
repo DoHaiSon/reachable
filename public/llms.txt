@@ -1,0 +1,18 @@
+# Reachable
+
+> Browser-only network reachability checker for 187 services across 18 categories. Static site on GitHub Pages with no backend, no account, and no logs.
+
+Reachable probes four control hosts and an RFC 6761 `.invalid` canary to establish baseline latency and detect captive portals or intercepting proxies, then sends parallel cold HTTPS, WebSocket, and STUN probes across up to five planes per service (website, sign-in, API, content, and live connection) with adaptive timeouts and path fallbacks. Results are cross-checked against public DNS-over-HTTPS (Cloudflare, Google, AliDNS) and outside runner snapshots, and instant local aborts are flagged so ad blockers are not misread as network blocks. Verdicts are grouped into Reachable, Partial (including provider region restrictions and UDP blocks), Blocked, and Can't tell yet. Because everything runs in the browser, it cannot inspect your local DNS resolver, send raw ICMP pings, or probe plain HTTP from an HTTPS page, so results are a guide rather than proof. Probed services and your network admin can see requests from your IP address, results stay on your device, and the live site runs only anonymous page-view counts with Google signals off. Reachable supports English and Vietnamese, light and dark themes, is licensed under GPL-3.0-or-later, and is created and maintained by Do Hai Son.
+
+## Pages
+
+- [Check](https://dohaison.github.io/reachable/): Run quick or full reachability checks across 187 services and custom hosts directly in your browser.
+- [How it works](https://dohaison.github.io/reachable/how.html): Overview of baseline and canary checks, HTTPS/WSS/UDP probes, DoH cross-checking, verdict categories, and browser limits.
+- [About](https://dohaison.github.io/reachable/about.html): Privacy overview, author homepage, source repository, license, and disclaimer links.
+
+## Data and Source
+
+- [Service registry JSON](https://dohaison.github.io/reachable/registry/registry.json): Machine-readable definitions for the 187 services and 18 categories.
+- [Source repository](https://github.com/DoHaiSon/reachable): Source code, registry YAML, build scripts, and tests on GitHub.
+- [Disclaimer](https://github.com/DoHaiSon/reachable/blob/master/DISCLAIMER.md): No-warranty notice, responsible use guidance, and trademark details.
+- [License](https://github.com/DoHaiSon/reachable/blob/master/LICENSE): GNU General Public License v3.0 or later.
