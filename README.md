@@ -94,7 +94,6 @@ public/         favicon.svg, llms.txt, theme.js, icons/ (180 icons), registry/re
 registry/       services.yaml source of truth
 tools/          build_registry.py, fetch_icons.py, verify_live.mjs, og/, tests/
 test/           unit/, e2e/, fixtures/
-spikes/         prototype experiments (summarised in SPIKES.md)
 .github/        PR checks (pr-tests.yml) and Pages deploy (build-site.yml)
 ```
 
