@@ -1,5 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { buildHttpsStrategies, isSrflx, probeHost, probeUdp, probeUrl } from "../../../src/engine/probe.js";
+import {
+  ALT_PORT_URLS, WS_BASELINE_URLS, buildHttpsStrategies, isSrflx, probeAltPorts, probeHost, probeUdp, probeUrl,
+  probeWsBaseline,
+} from "../../../src/engine/probe.js";
 import { fakeFetch, fakePeerConnection, fakeWebSocket } from "./probe-fakes.js";
 
 const now = () => Date.now();
@@ -474,6 +477,138 @@ describe("probeUdp", () => {
     const controller = new AbortController();
     const Peer = fakePeerConnection({});
     const run = probeUdp({ RTCPeerConnectionImpl: Peer, now, timeoutMs: 3000, stunServers: [A, B], signal: controller.signal });
+    const check = expect(run).rejects.toMatchObject({ name: "AbortError" });
+    await vi.advanceTimersByTimeAsync(100);
+    controller.abort();
+    await check;
+  });
+});
+
+describe("probeAltPorts", () => {
+  it("exports Cloudflare 8443 and 2053 favicon URLs", () => {
+    expect(ALT_PORT_URLS).toEqual([
+      "https://www.cloudflare.com:8443/favicon.ico",
+      "https://www.cloudflare.com:2053/favicon.ico",
+    ]);
+  });
+
+  it("passes as soon as one non-443 port answers and cancels pending siblings", async () => {
+    const urls = ["https://a.test:8443/favicon.ico", "https://b.test:2053/favicon.ico"];
+    const fetchImpl = (url, init) => new Promise((resolve, reject) => {
+      init.signal.addEventListener("abort", () => reject(new DOMException("aborted", "AbortError")), { once: true });
+      if (url === urls[0]) setTimeout(() => resolve({ ok: false, status: 0, type: "opaque" }), 60);
+    });
+    const result = await settle(probeAltPorts({ fetchImpl, now, timeoutMs: 3000, altPortUrls: urls }), 200);
+    expect(result).toMatchObject({
+      host: "ports:8443,2053",
+      plane: "realtime",
+      type: "alt_ports",
+      outcome: "ok",
+      t_ms: 60,
+      attempt: 1,
+      hint: null,
+    });
+    expect(result.ports).toEqual([
+      { url: urls[0], port: 8443, outcome: "ok", t_ms: 60 },
+      { url: urls[1], port: 2053, outcome: "timeout", t_ms: 60 },
+    ]);
+  });
+
+  it("recovers on /robots.txt when /favicon.ico fails on every port", async () => {
+    const fetchImpl = (url, init) => new Promise((resolve, reject) => {
+      init.signal.addEventListener("abort", () => reject(new DOMException("aborted", "AbortError")), { once: true });
+      const parsed = new URL(url);
+      if (parsed.pathname === "/favicon.ico") setTimeout(() => reject(new TypeError("Failed to fetch")), 10);
+      else setTimeout(() => resolve({ ok: false, status: 0, type: "opaque" }), 30);
+    });
+    const result = await settle(probeAltPorts({ fetchImpl, now, timeoutMs: 3000 }), 1000);
+    expect(result).toMatchObject({
+      host: "ports:8443,2053",
+      plane: "realtime",
+      type: "alt_ports",
+      outcome: "ok",
+      t_ms: 30,
+      attempt: 2,
+      hint: null,
+    });
+    expect(result.ports.every((p) => new URL(p.url).pathname === "/robots.txt")).toBe(true);
+  });
+
+  it("reports fail with fast_fail when every port fails", async () => {
+    const fetchImpl = fakeFetch([{ delay: 25, ok: false }, { delay: 45, ok: false }]);
+    const result = await settle(probeAltPorts({ fetchImpl, now, timeoutMs: 3000 }), 1000);
+    expect(result).toMatchObject({
+      host: "ports:8443,2053",
+      plane: "realtime",
+      type: "alt_ports",
+      outcome: "fail",
+      t_ms: 45,
+      attempt: 2,
+      hint: "fast_fail",
+    });
+    expect(result.ports.map((p) => [p.port, p.outcome])).toEqual([[8443, "fail"], [2053, "fail"]]);
+    expect(fetchImpl.calls[0].init).toMatchObject({ method: "GET", mode: "no-cors" });
+    expect(fetchImpl.calls.map((c) => new URL(c.url).pathname)).toEqual([
+      "/favicon.ico", "/favicon.ico", "/robots.txt", "/robots.txt",
+    ]);
+  });
+
+  it("reports timeout with silent_drop when every port hangs", async () => {
+    const fetchImpl = fakeFetch([{ delay: Infinity }]);
+    const result = await settle(probeAltPorts({ fetchImpl, now, timeoutMs: 3000 }), 3500);
+    expect(result).toMatchObject({ outcome: "timeout", t_ms: 3000, hint: "silent_drop" });
+  });
+
+  it("stops with AbortError when the run is stopped", async () => {
+    const controller = new AbortController();
+    const fetchImpl = fakeFetch([{ delay: Infinity }]);
+    const run = probeAltPorts({ fetchImpl, now, timeoutMs: 3000, signal: controller.signal });
+    const check = expect(run).rejects.toMatchObject({ name: "AbortError" });
+    await vi.advanceTimersByTimeAsync(100);
+    controller.abort();
+    await check;
+  });
+});
+
+describe("probeWsBaseline", () => {
+  it("exports echo.websocket.org baseline URL", () => {
+    expect(WS_BASELINE_URLS).toEqual(["wss://echo.websocket.org/"]);
+  });
+
+  it("returns null when WebSocket is unavailable", async () => {
+    expect(await probeWsBaseline({ WebSocketImpl: null })).toBeNull();
+  });
+
+  it("reports ok when a baseline WebSocket opens", async () => {
+    const WebSocketImpl = fakeWebSocket({ delay: 80, ok: true });
+    const result = await settle(probeWsBaseline({ WebSocketImpl, now, timeoutMs: 3000 }), 200);
+    expect(result).toMatchObject({
+      host: "wss",
+      plane: "realtime",
+      type: "ws",
+      outcome: "ok",
+      t_ms: 80,
+      attempt: 1,
+      hint: null,
+    });
+    expect(WebSocketImpl.sockets[0].url).toBe("wss://echo.websocket.org/");
+    expect(WebSocketImpl.sockets[0].closed).toBe(true);
+  });
+
+  it("reports fail and timeout accurately", async () => {
+    const FailWs = fakeWebSocket({ delay: 30, ok: false });
+    const failed = await settle(probeWsBaseline({ WebSocketImpl: FailWs, now, timeoutMs: 3000 }), 200);
+    expect(failed).toMatchObject({ host: "wss", plane: "realtime", type: "ws", outcome: "fail", t_ms: 30, hint: "fast_fail" });
+
+    const HangWs = fakeWebSocket({ delay: Infinity });
+    const timedOut = await settle(probeWsBaseline({ WebSocketImpl: HangWs, now, timeoutMs: 3000 }), 3500);
+    expect(timedOut).toMatchObject({ outcome: "timeout", t_ms: 3000, hint: "silent_drop" });
+  });
+
+  it("stops with AbortError when the run is stopped", async () => {
+    const controller = new AbortController();
+    const WebSocketImpl = fakeWebSocket({ delay: Infinity });
+    const run = probeWsBaseline({ WebSocketImpl, now, timeoutMs: 3000, signal: controller.signal });
     const check = expect(run).rejects.toMatchObject({ name: "AbortError" });
     await vi.advanceTimersByTimeAsync(100);
     controller.abort();

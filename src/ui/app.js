@@ -561,10 +561,20 @@ export function mountApp(doc, section, { engine, demo = false, categories = unde
     const pills = [
       el(doc, "span", { class: "ip-pill ip-transport-pill", "data-tone": "ok" }, bind(el(doc, "span"), "transport.https")),
     ];
+    if (results.altPorts === "ok") {
+      pills.push(el(doc, "span", { class: "ip-pill ip-transport-pill", "data-tone": "ok" }, bind(el(doc, "span"), "transport.ports_ok")));
+    } else if (results.altPorts === "fail" || results.altPorts === "timeout") {
+      pills.push(el(doc, "span", { class: "ip-pill ip-transport-pill", "data-tone": "partial" }, bind(el(doc, "span"), "transport.ports_blocked")));
+    }
     if (results.udp === "ok") {
       pills.push(el(doc, "span", { class: "ip-pill ip-transport-pill", "data-tone": "ok" }, bind(el(doc, "span"), "transport.udp_ok")));
     } else if (results.udp === "fail" || results.udp === "timeout") {
       pills.push(el(doc, "span", { class: "ip-pill ip-transport-pill", "data-tone": "partial" }, bind(el(doc, "span"), "transport.udp_blocked")));
+    }
+    if (results.ws === "ok") {
+      pills.push(el(doc, "span", { class: "ip-pill ip-transport-pill", "data-tone": "ok" }, bind(el(doc, "span"), "transport.ws_ok")));
+    } else if (results.ws === "fail" || results.ws === "timeout") {
+      pills.push(el(doc, "span", { class: "ip-pill ip-transport-pill", "data-tone": "partial" }, bind(el(doc, "span"), "transport.ws_blocked")));
     }
     transportRow.replaceChildren(...pills);
     transportRow.hidden = false;

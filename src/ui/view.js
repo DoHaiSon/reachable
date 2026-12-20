@@ -57,6 +57,8 @@ export function createResults(categories, total) {
     r0: null,
     intercepted: false,
     udp: null,
+    altPorts: null,
+    ws: null,
     ended: false,
     stopped: false,
   };
@@ -81,6 +83,8 @@ export function applyEvent(results, event) {
     results.r0 = Number.isFinite(event.r0) ? event.r0 : null;
     results.intercepted = Boolean(event.intercepted);
     results.udp = typeof event.udp === "string" ? event.udp : null;
+    results.altPorts = typeof event.altPorts === "string" ? event.altPorts : null;
+    results.ws = typeof event.ws === "string" ? event.ws : null;
     return { kind: "baseline" };
   }
   if (event.type === "category") {
@@ -132,6 +136,8 @@ export function serializeResults(results) {
     r0: Number.isFinite(results.r0) ? results.r0 : null,
     intercepted: Boolean(results.intercepted),
     udp: typeof results.udp === "string" ? results.udp : null,
+    altPorts: typeof results.altPorts === "string" ? results.altPorts : null,
+    ws: typeof results.ws === "string" ? results.ws : null,
     ended: Boolean(results.ended),
     stopped: Boolean(results.stopped),
     offline: Boolean(results.offline),
@@ -193,6 +199,8 @@ export function deserializeResults(data) {
     r0: Number.isFinite(data.r0) ? data.r0 : null,
     intercepted: Boolean(data.intercepted),
     udp: typeof data.udp === "string" ? data.udp : null,
+    altPorts: typeof data.altPorts === "string" ? data.altPorts : null,
+    ws: typeof data.ws === "string" ? data.ws : null,
     ended: Boolean(data.ended),
     stopped: Boolean(data.stopped),
     offline: Boolean(data.offline),

@@ -11,7 +11,7 @@
  * unknown. Public DNS is asked only when every plane of a service failed.
  *
  * Events given to the listener:
- *   {type: "baseline", r0, intercepted, udp}
+ *   {type: "baseline", r0, intercepted, udp, altPorts, ws}
  *   {type: "service", service, category, planes: [ProbeResult], verdict: Verdict}
  *   {type: "category", state: CategoryState}
  *   {type: "end", stopped, offline}
@@ -21,7 +21,7 @@
 import { measureBaseline, DEFAULT_CONTROLS } from "./baseline.js";
 import { UNKNOWN, capabilityVerdict } from "./capability.js";
 import { createDohState, resolve } from "./doh.js";
-import { probeHost, probeUdp } from "./probe.js";
+import { probeAltPorts, probeHost, probeUdp, probeWsBaseline } from "./probe.js";
 import { REGION_PROBES, REGION_TIMEOUT_MS, checkRegionRefusal, isRegionBlocked } from "./region.js";
 import { createRun } from "./scheduler.js";
 import { browserOutcome, serviceVerdict } from "./verdict.js";
@@ -114,8 +114,8 @@ export function planRealRun(registry, { mode = "quick", categories, hosts = [] }
  *     Function(host) giving a promise of a DohResult, used only when every
  *     plane failed.
  * extra
- *     Optional ``{regionRejected, udpBlocked}`` flags from region and UDP
- *     checks.
+ *     Optional ``{regionRejected, udpBlocked, altPortsBlocked}`` flags from
+ *     region, UDP and non-443 port checks.
  *
  * Returns
  * -------
@@ -124,7 +124,7 @@ export function planRealRun(registry, { mode = "quick", categories, hosts = [] }
  */
 export async function verdictOf(service, results, capability, lookup, extra = {}) {
   const geoRestricted = service.geo_restricted || null;
-  const { regionRejected = false, udpBlocked = false } = extra;
+  const { regionRejected = false, udpBlocked = false, altPortsBlocked = false } = extra;
   if (capability) {
     const given = {};
     for (const step of capability.steps || []) if (step.unverified) given[step.id] = UNKNOWN;
@@ -136,7 +136,7 @@ export async function verdictOf(service, results, capability, lookup, extra = {}
   const allClientBlocked = results.length > 0 && results.every((r) => r.outcome !== "ok" && r.hint === "client_blocked");
   let d = null;
   if (results.length && !allClientBlocked && browserOutcome(planes).outcome === "fail") d = await lookup(results[0].host);
-  return serviceVerdict({ planes, r: null, d, snapshotAgeDays: null, geoRestricted, regionRejected, udpBlocked });
+  return serviceVerdict({ planes, r: null, d, snapshotAgeDays: null, geoRestricted, regionRejected, udpBlocked, altPortsBlocked });
 }
 
 /**
@@ -191,6 +191,8 @@ export function createEngine({ registry, ctx = {}, controls = DEFAULT_CONTROLS, 
       let ended = false;
       let run = null;
       let udpResult = null;
+      let altPortsResult = null;
+      let wsResult = null;
       let timeoutCount = 0;
       const countryPromise = Promise.resolve(options?.userCountry).then(
         (value) => (typeof value === "string" ? value : null),
@@ -263,6 +265,12 @@ export function createEngine({ registry, ctx = {}, controls = DEFAULT_CONTROLS, 
             regionRejected = live.rejected;
           }
         }
+        const altPortsBlocked = Boolean(
+          service.needs_alt_ports === true
+          && outcome === "ok"
+          && altPortsResult
+          && (altPortsResult.outcome === "fail" || altPortsResult.outcome === "timeout"),
+        );
         const udpBlocked = Boolean(
           service.needs_udp === true
           && outcome === "ok"
@@ -274,9 +282,12 @@ export function createEngine({ registry, ctx = {}, controls = DEFAULT_CONTROLS, 
           results,
           capabilityByService.get(service.id),
           lookup,
-          { regionRejected, udpBlocked },
+          { regionRejected, udpBlocked, altPortsBlocked },
         );
-        return { ...verdict, planes: udpBlocked ? [...results, udpResult] : results };
+        const planes = [...results];
+        if (altPortsBlocked) planes.push(altPortsResult);
+        if (udpBlocked) planes.push(udpResult);
+        return { ...verdict, planes };
       };
 
       const split = ({ planes, ...verdict }) => ({ planes, verdict });
@@ -292,16 +303,24 @@ export function createEngine({ registry, ctx = {}, controls = DEFAULT_CONTROLS, 
           return;
         }
         const timeout = Number.isFinite(timeoutMs) ? timeoutMs : baseline.timeout_ms;
-        udpResult = await probeUdp({ ...probeCtx, timeoutMs: Math.min(timeout, 3500) }).catch((error) => {
+        const transportTimeout = Math.min(timeout, 3500);
+        const catchNonAbort = (error) => {
           if (isAbort(error)) throw error;
           return null;
-        });
+        };
+        [udpResult, altPortsResult, wsResult] = await Promise.all([
+          probeUdp({ ...probeCtx, timeoutMs: transportTimeout }).catch(catchNonAbort),
+          probeAltPorts({ ...probeCtx, timeoutMs: transportTimeout }).catch(catchNonAbort),
+          probeWsBaseline({ ...probeCtx, timeoutMs: transportTimeout }).catch(catchNonAbort),
+        ]);
         if (stopped) return;
         listener({
           type: "baseline",
           r0: baseline.r0,
           intercepted: Boolean(baseline.intercepted),
           udp: udpResult ? udpResult.outcome : null,
+          altPorts: altPortsResult ? altPortsResult.outcome : null,
+          ws: wsResult ? wsResult.outcome : null,
         });
 
         const custom = Promise.all(plan.hosts.map(async (host) => {

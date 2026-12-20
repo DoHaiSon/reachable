@@ -313,7 +313,7 @@ describe("simulated networks", () => {
 
   it("stop ends the run at once and closes the open categories", async () => {
     const fetchImpl = network(() => "hang");
-    const engine = createEngine({ registry, ctx: { fetchImpl, sleep: () => Promise.resolve() }, timeoutMs: 10000 });
+    const engine = createEngine({ registry, ctx: { fetchImpl, WebSocketImpl: null, sleep: () => Promise.resolve() }, timeoutMs: 10000 });
     const events = [];
     const handle = engine.start({ mode: "quick", categories: ["dev"], hosts: [] }, (e) => events.push(e));
     handle.stop();
@@ -330,12 +330,12 @@ describe("simulated networks", () => {
     try {
       const honest = await runEngine((host) => (host.endsWith(".invalid") ? "fail" : "ok"), { categories: ["search"] });
       const honestBase = honest.events.find((e) => e.type === "baseline");
-      expect(honestBase).toMatchObject({ type: "baseline", intercepted: false, udp: null });
+      expect(honestBase).toMatchObject({ type: "baseline", intercepted: false, udp: null, altPorts: "ok", ws: "ok" });
       expect(Number.isFinite(honestBase.r0)).toBe(true);
       if (perf) expect(bufferSize).toBe(2000);
 
       const portal = await runEngine(() => "ok", { categories: ["search"] });
-      expect(portal.events.find((e) => e.type === "baseline")).toMatchObject({ type: "baseline", intercepted: true, udp: null });
+      expect(portal.events.find((e) => e.type === "baseline")).toMatchObject({ type: "baseline", intercepted: true, udp: null, altPorts: "ok", ws: "ok" });
     } finally {
       if (perf) {
         if (original === undefined) delete perf.setResourceTimingBufferSize;
@@ -364,9 +364,9 @@ describe("simulated networks", () => {
     const failedRun = await runEngine(
       () => "ok",
       { mode: "full", categories: ["remote"] },
-      { registry: miniRegistry, ctx: { fetchImpl: network(() => "ok"), RTCPeerConnectionImpl: FailingPeer, sleep: () => Promise.resolve() } },
+      { registry: miniRegistry, ctx: { fetchImpl: network(() => "ok"), WebSocketImpl: null, RTCPeerConnectionImpl: FailingPeer, sleep: () => Promise.resolve() } },
     );
-    expect(failedRun.events.find((e) => e.type === "baseline")).toMatchObject({ type: "baseline", udp: "fail" });
+    expect(failedRun.events.find((e) => e.type === "baseline")).toMatchObject({ type: "baseline", udp: "fail", altPorts: "ok", ws: null });
     expect(failedRun.services.screenconnect.verdict).toEqual({
       verdict: "partial",
       reason: "udp_blocked",
@@ -383,10 +383,62 @@ describe("simulated networks", () => {
     const okRun = await runEngine(
       () => "ok",
       { mode: "full", categories: ["remote"] },
-      { registry: miniRegistry, ctx: { fetchImpl: network(() => "ok"), RTCPeerConnectionImpl: OkPeer, sleep: () => Promise.resolve() } },
+      { registry: miniRegistry, ctx: { fetchImpl: network(() => "ok"), WebSocketImpl: null, RTCPeerConnectionImpl: OkPeer, sleep: () => Promise.resolve() } },
     );
-    expect(okRun.events.find((e) => e.type === "baseline")).toMatchObject({ type: "baseline", udp: "ok" });
+    expect(okRun.events.find((e) => e.type === "baseline")).toMatchObject({ type: "baseline", udp: "ok", altPorts: "ok", ws: null });
     expect(okRun.services.screenconnect.verdict).toMatchObject({ verdict: "ok", reason: "reachable" });
+  });
+
+  it("detects blocked non-443 ports and ws baseline failure and appends transport evidence", async () => {
+    const miniRegistry = {
+      categories: [{ id: "remote", order: 0 }],
+      services: [
+        { id: "screenconnect", name: "ScreenConnect", category: "remote", owner: "sc", popularity_rank: 1, needs_udp: true, needs_alt_ports: true },
+        { id: "portal", name: "Portal", category: "remote", owner: "p", popularity_rank: 2 },
+      ],
+      hosts: [
+        { host: "sc.example", service: "screenconnect", plane: "web", role: "primary" },
+        { host: "portal.example", service: "portal", plane: "web", role: "primary" },
+      ],
+      capabilities: [],
+    };
+    const FailingPeer = fakePeerConnection({
+      "stun:stun.l.google.com:19302": { completeAt: 5 },
+      "stun:stun.cloudflare.com:3478": { completeAt: 5 },
+    });
+    const altBlockedFetch = network((host, url) => {
+      const port = new URL(url).port;
+      if (port === "8443" || port === "2053") return "fail";
+      if (host === "echo.websocket.org") return "fail";
+      return "ok";
+    });
+    const res = await runEngine(
+      () => "ok",
+      { mode: "full", categories: ["remote"] },
+      {
+        registry: miniRegistry,
+        ctx: {
+          fetchImpl: altBlockedFetch,
+          WebSocketImpl: altBlockedFetch.WebSocket,
+          RTCPeerConnectionImpl: FailingPeer,
+          sleep: () => Promise.resolve(),
+        },
+      },
+    );
+    expect(res.events.find((e) => e.type === "baseline")).toMatchObject({
+      type: "baseline",
+      udp: "fail",
+      altPorts: "fail",
+      ws: "fail",
+    });
+    expect(res.services.screenconnect.verdict).toEqual({
+      verdict: "partial",
+      reason: "alt_ports_blocked",
+      excluded: false,
+      confidence: "high",
+    });
+    expect(res.services.screenconnect.planes.map((p) => p.type)).toEqual(["https", "alt_ports", "stun"]);
+    expect(res.services.portal.verdict).toMatchObject({ verdict: "ok", reason: "reachable" });
   });
 
   it("reports provider_rejects from userCountry policy and live AI region probes", async () => {
@@ -420,7 +472,7 @@ describe("simulated networks", () => {
     };
     const engine = createEngine({
       registry: miniRegistry,
-      ctx: { fetchImpl: customFetch, sleep: () => Promise.resolve() },
+      ctx: { fetchImpl: customFetch, WebSocketImpl: null, sleep: () => Promise.resolve() },
       timeoutMs: 40,
     });
     const events = [];
@@ -466,6 +518,7 @@ describe("simulated networks", () => {
       registry: miniRegistry,
       ctx: {
         fetchImpl,
+        WebSocketImpl: null,
         sleep: () => Promise.resolve(),
         getResourceEntries: (url) => {
           if (!url.includes("fb.example")) return [];

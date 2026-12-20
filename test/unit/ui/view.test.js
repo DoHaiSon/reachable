@@ -12,14 +12,22 @@ describe("results model", () => {
   it("folds baseline, category, service and end events in and counts each service once", () => {
     const results = createResults(["games", "dev"], 3);
     expect(results.udp).toBeNull();
-    expect(applyEvent(results, { type: "baseline", r0: 42.3, intercepted: true, udp: "ok" })).toEqual({ kind: "baseline" });
+    expect(results.altPorts).toBeNull();
+    expect(results.ws).toBeNull();
+    expect(applyEvent(results, { type: "baseline", r0: 42.3, intercepted: true, udp: "ok", altPorts: "fail", ws: "ok" })).toEqual({ kind: "baseline" });
     expect(results.r0).toBe(42.3);
     expect(results.intercepted).toBe(true);
     expect(results.udp).toBe("ok");
-    applyEvent(results, { type: "baseline", r0: 30, intercepted: false, udp: "timeout" });
+    expect(results.altPorts).toBe("fail");
+    expect(results.ws).toBe("ok");
+    applyEvent(results, { type: "baseline", r0: 30, intercepted: false, udp: "timeout", altPorts: "ok", ws: "timeout" });
     expect(results.udp).toBe("timeout");
+    expect(results.altPorts).toBe("ok");
+    expect(results.ws).toBe("timeout");
     applyEvent(results, { type: "baseline", r0: 30, intercepted: false });
     expect(results.udp).toBeNull();
+    expect(results.altPorts).toBeNull();
+    expect(results.ws).toBeNull();
     expect(applyEvent(results, { type: "category", state: state("games", 0, 0, "insufficient", false) })).toEqual({ kind: "category", id: "games" });
     expect(applyEvent(results, { type: "category", state: state("nope", 0, 0, "insufficient") })).toBeNull();
     const verdict = { verdict: "blocked", reason: "blocked_here", excluded: false, confidence: "high" };
@@ -180,7 +188,7 @@ describe("offline and sampled totals", () => {
 describe("results serialization", () => {
   it("round-trips a results object through JSON preserving Maps and metadata", () => {
     const results = createResults(["games", "dev"], 3);
-    applyEvent(results, { type: "baseline", r0: 41.5, intercepted: true, udp: "ok" });
+    applyEvent(results, { type: "baseline", r0: 41.5, intercepted: true, udp: "ok", altPorts: "fail", ws: "ok" });
     applyEvent(results, { type: "category", state: state("games", 2, 2, "mostly_blocked", true) });
     applyEvent(results, {
       type: "service",
