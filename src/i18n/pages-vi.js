@@ -1,7 +1,7 @@
 // Tiếng Việt translations for hero highlight chips and the How / About pages.
 export default {
   "chip.browser": "Chạy ngay trên trình duyệt",
-  "chip.coverage": "181 dịch vụ · 18 danh mục",
+  "chip.coverage": "187 dịch vụ · 18 danh mục",
   "chip.noaccount": "Không tài khoản, không máy chủ",
   "chip.opensource": "Miễn phí & mã nguồn mở",
 
@@ -37,7 +37,7 @@ export default {
   "about.hl2.title": "Chạy hoàn toàn cục bộ",
   "about.hl2.body": "Vận hành dưới dạng trang tĩnh trên GitHub Pages, không máy chủ xử lý, không tài khoản và không lưu nhật ký kiểm tra.",
   "about.hl3.title": "Danh mục mở",
-  "about.hl3.body": "Theo dõi 181 dịch vụ trong 18 danh mục, xây dựng từ danh sách mở chọn lọc và kiểm chứng với các điểm cuối HTTPS thực tế.",
+  "about.hl3.body": "Theo dõi 187 dịch vụ trong 18 danh mục, xây dựng từ danh sách mở chọn lọc và kiểm chứng với các điểm cuối HTTPS thực tế.",
   "about.hl4.title": "Đa nền tảng",
   "about.hl4.body": "Thiết kế cho cả trình duyệt máy tính lẫn điện thoại, tích hợp sẵn tiếng Anh, tiếng Việt cùng giao diện Sáng và Tối.",
 

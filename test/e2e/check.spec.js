@@ -55,7 +55,8 @@ test("auto-starts full check with IP strip and fills results without sideways sc
   await expect(page.locator(".cat-card")).toHaveCount(18);
   await expect(page.locator(".cat-card .cat-icon")).toHaveCount(18);
   await expect(page.locator(".worker-anim .worker-svg")).toHaveCount(1);
-  await expect(page.locator(".loading-stage")).toBeHidden({ timeout: 25000 });
+  await expect(page.locator(".loading-stage")).toHaveCount(0);
+  await expect(page.locator("#splash")).toBeHidden({ timeout: 25000 });
   await expect(page.locator(".summary-line")).not.toHaveText("Checking your network…", { timeout: 25000 });
   await expect(page.locator('.cat-card[data-label="waiting"], .cat-card[data-label="checking"]')).toHaveCount(0, { timeout: 25000 });
   await expect(page.locator('.summary-actions .btn.primary:has-text("Check again")')).toBeVisible({ timeout: 25000 });
@@ -132,17 +133,16 @@ test("auto-starts full check with IP strip and fills results without sideways sc
   expect(errors).toEqual([]);
 });
 
-test("shows loading stage while checking and reveals live results when skipped", async ({ page }) => {
+test("shows full-screen splash on initial load and dismisses smoothly when skipped", async ({ page }) => {
   const errors = watchErrors(page);
   await page.goto("?demo&fake-speed=1");
+  await expect(page.locator("#splash")).toBeVisible();
+  await expect(page.locator("#splash .stage-worker-svg")).toBeVisible();
+  await expect(page.locator("#splash-status")).toHaveText(/\S+/);
+  expect(await overflow(page), "splash").toBeLessThanOrEqual(0);
+  await page.locator("#splash-skip").click();
+  await expect(page.locator("#splash")).toBeHidden({ timeout: 5000 });
   await expect(page.locator(".ip-bar")).toBeVisible();
-  await expect(page.locator(".loading-stage")).toBeVisible();
-  await expect(page.locator(".stage-worker-svg")).toBeVisible();
-  await expect(page.locator(".summary")).toBeHidden();
-  await expect(page.locator(".cat-grid")).toBeHidden();
-  expect(await overflow(page), "loading stage").toBeLessThanOrEqual(0);
-  await page.locator('.loading-stage-actions .btn.primary:has-text("View live results")').click();
-  await expect(page.locator(".loading-stage")).toBeHidden();
   await expect(page.locator(".summary")).toBeVisible();
   await expect(page.locator(".cat-grid")).toBeVisible();
   await expect(page.locator(".summary-line")).toHaveText("Checking your network…");
@@ -153,6 +153,7 @@ test("shows loading stage while checking and reveals live results when skipped",
 
 test("touch targets on the check screen are at least 44 px", async ({ page }) => {
   await page.goto("?demo&fake-speed=0.05");
+  await expect(page.locator("#splash")).toBeHidden({ timeout: 25000 });
   await expect(page.locator('.summary-actions .btn.primary:has-text("Check again")')).toBeVisible({ timeout: 25000 });
   const small = await page.evaluate(() => [...document.querySelectorAll(".results button, .results .cat-card")]
     .filter((node) => node.offsetParent !== null)

@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { renderShell } from "../../../src/shell.js";
@@ -65,11 +65,14 @@ describe("check page", () => {
     await setLang("en");
   });
 
-  it("keeps the static shell clean without #home or manual host input, and includes the sprite", () => {
+  it("keeps the static shell clean without #home or manual host input, and includes #splash and the sprite", () => {
     const html = pageHtml();
     expect(html).not.toContain('id="home"');
     expect(html).not.toContain('id="custom-host"');
     expect(html).not.toContain("data-run=");
+    expect(html).toContain('id="splash"');
+    expect(html).toContain('id="splash-skip"');
+    expect(html).toContain('class="stage-worker-svg"');
     expect(html).toContain('<symbol id="i-blocked"');
     expect(html).toContain('<symbol id="i-warn"');
     expect(html).toContain('<symbol id="i-cat_social"');
@@ -78,67 +81,84 @@ describe("check page", () => {
     expect(html).toContain('<symbol id="i-ping"');
     const how = pageHtml("how.html");
     expect(how).not.toContain('id="home"');
+    expect(how).not.toContain('id="splash"');
     expect(how).not.toContain('class="sprite"');
   });
 
-  it("auto-starts a full check on mount, fills the grid progressively, and ends with a summary sentence", () => {
-    const { app, timers, $, $$ } = mount();
-    expect($(".results")).not.toBeNull();
-    expect($$(".cat-card")).toHaveLength(18);
-    expect($$(".cat-card .cat-icon")).toHaveLength(18);
-    expect($('.cat-card[data-cat="games"] .cat-icon use').getAttribute("href")).toBe("#i-cat_games");
-    expect($$(".cat-card").every((c) => c.dataset.label === "waiting")).toBe(true);
-    expect($(".summary-line").textContent).toBe("Checking your network…");
-    expect($(".loading-stage").hidden).toBe(false);
-    expect($(".loading-stage-worker .stage-worker-svg")).not.toBeNull();
-    expect($(".loading-stage-title").textContent).toBe("Checking your network…");
-    expect($(".summary").hidden).toBe(true);
-    expect($(".cat-grid").hidden).toBe(true);
-    expect($(".worker-anim .worker-svg")).not.toBeNull();
-    expect($(".results").dataset.phase).toBe("running");
-    expect($(".ip-bar").hidden).toBe(true);
-    timers.step(6);
-    expect(app.results().checked).toBe(5);
-    expect($("#stage-progress-text").textContent).toMatch(/^5 of \d+ checked$/);
-    expect($(".progress-text").textContent).toMatch(/^5 of \d+ checked$/);
-    expect($$(".cat-card").some((c) => c.dataset.label === "checking")).toBe(true);
-    timers.flush();
-    // Full mode checks every service in the sample registry and reveals results automatically.
-    expect(app.results().checked).toBe(sampleRegistry().services.length);
-    expect($(".loading-stage").hidden).toBe(true);
-    expect($(".summary").hidden).toBe(false);
-    expect($(".cat-grid").hidden).toBe(false);
-    const games = $('.cat-card[data-cat="games"]');
-    expect(games.dataset.label).toBe("mostly_blocked");
-    expect(games.querySelector(".badge").textContent).toBe("Mostly blocked");
-    expect(games.querySelector(".band").getAttribute("aria-label")).toMatch(/^Blocked share \d+% to \d+%$/);
-    expect($(".summary-line").textContent).toMatch(/^\d+ of \d+ services reachable, \d+ blocked$/);
-    expect($(".summary-stats .badge")).not.toBeNull();
-    expect($(".results").dataset.phase).toBe("done");
-    expect($(".summary-actions .btn.primary").hidden).toBe(false);
-    expect($(".summary-actions .btn.primary").textContent).toBe("Check again");
+  it("auto-starts a full check underneath #splash, fills the grid progressively, and dismisses #splash when done", () => {
+    vi.useFakeTimers();
+    try {
+      const { app, timers, $, $$ } = mount();
+      expect($("#splash").hidden).toBe(false);
+      expect($("#splash .stage-worker-svg")).not.toBeNull();
+      expect($("#splash-status").textContent).toBe("Loading workspace…");
+      expect($(".loading-stage")).toBeNull();
+      expect($(".results")).not.toBeNull();
+      expect($$(".cat-card")).toHaveLength(18);
+      expect($$(".cat-card .cat-icon")).toHaveLength(18);
+      expect($('.cat-card[data-cat="games"] .cat-icon use').getAttribute("href")).toBe("#i-cat_games");
+      expect($$(".cat-card").every((c) => c.dataset.label === "waiting")).toBe(true);
+      expect($(".summary-line").textContent).toBe("Checking your network…");
+      expect($(".summary").hidden).toBe(false);
+      expect($(".cat-grid").hidden).toBe(false);
+      expect($(".worker-anim .worker-svg")).not.toBeNull();
+      expect($(".results").dataset.phase).toBe("running");
+      expect($(".ip-bar").hidden).toBe(true);
+      vi.advanceTimersByTime(950);
+      expect($("#splash-status").textContent).toBe("Preparing network checks…");
+      vi.advanceTimersByTime(950);
+      expect($("#splash-status").textContent).toBe("Almost ready…");
+      timers.step(6);
+      expect(app.results().checked).toBe(5);
+      expect($(".progress-text").textContent).toMatch(/^5 of \d+ checked$/);
+      expect($$(".cat-card").some((c) => c.dataset.label === "checking")).toBe(true);
+      timers.flush();
+      // Full mode checks every service in the sample registry and triggers splash fade-out immediately on end.
+      expect(app.results().checked).toBe(sampleRegistry().services.length);
+      expect($("#splash").classList.contains("splash-out")).toBe(true);
+      vi.advanceTimersByTime(400);
+      expect($("#splash").hidden).toBe(true);
+      expect($(".summary").hidden).toBe(false);
+      expect($(".cat-grid").hidden).toBe(false);
+      const games = $('.cat-card[data-cat="games"]');
+      expect(games.dataset.label).toBe("mostly_blocked");
+      expect(games.querySelector(".badge").textContent).toBe("Mostly blocked");
+      expect(games.querySelector(".band").getAttribute("aria-label")).toMatch(/^Blocked share \d+% to \d+%$/);
+      expect($(".summary-line").textContent).toMatch(/^\d+ of \d+ services reachable, \d+ blocked$/);
+      expect($(".summary-stats .badge")).not.toBeNull();
+      expect($(".results").dataset.phase).toBe("done");
+      expect($(".summary-actions .btn.primary").hidden).toBe(false);
+      expect($(".summary-actions .btn.primary").textContent).toBe("Check again");
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
-  it("lets users click View live results to reveal the updating grid before completion", () => {
-    const { app, timers, $ } = mount();
-    expect($(".loading-stage").hidden).toBe(false);
-    expect($(".summary").hidden).toBe(true);
-    expect($(".cat-grid").hidden).toBe(true);
-    timers.step(4);
-    $(".loading-stage-actions .btn.primary").click();
-    expect(app.results().ended).toBe(false);
-    expect($(".loading-stage").hidden).toBe(true);
-    expect($(".summary").hidden).toBe(false);
-    expect($(".cat-grid").hidden).toBe(false);
-    expect($(".summary-line").textContent).toBe("Checking your network…");
-    timers.flush();
-    expect(app.results().ended).toBe(true);
-    expect($(".summary-actions .btn.primary").hidden).toBe(false);
-    // Check again brings back the loading stage for the new run.
-    $(".summary-actions .btn.primary").click();
-    expect(app.results().ended).toBe(false);
-    expect($(".loading-stage").hidden).toBe(false);
-    expect($(".summary").hidden).toBe(true);
+  it("dismisses #splash smoothly on Skip click or after splashMs, and hides immediately when splashMs is 0", () => {
+    vi.useFakeTimers();
+    try {
+      const skipped = mount({ splashMs: 2800 });
+      expect(skipped.$("#splash").hidden).toBe(false);
+      skipped.$("#splash-skip").click();
+      expect(skipped.$("#splash").classList.contains("splash-out")).toBe(true);
+      expect(skipped.app.results().ended).toBe(false);
+      vi.advanceTimersByTime(400);
+      expect(skipped.$("#splash").hidden).toBe(true);
+
+      const timed = mount({ splashMs: 2800 });
+      vi.advanceTimersByTime(2799);
+      expect(timed.$("#splash").classList.contains("splash-out")).toBe(false);
+      vi.advanceTimersByTime(1);
+      expect(timed.$("#splash").classList.contains("splash-out")).toBe(true);
+      vi.advanceTimersByTime(400);
+      expect(timed.$("#splash").hidden).toBe(true);
+
+      const immediate = mount({ splashMs: 0 });
+      expect(immediate.$("#splash").classList.contains("splash-out")).toBe(true);
+      expect(immediate.$("#splash").hidden).toBe(true);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("supports an optional categories filter for targeted runs", () => {
@@ -226,12 +246,11 @@ describe("check page", () => {
       ipCalls += 1;
       return { ok: true, ip: `203.0.113.${ipCalls}`, country: "VN", city: "Hanoi", asn: "7552", org: "Test ISP" };
     };
-    const { app, timers, $ } = mount({ fetchIpInfo });
+    const { app, timers, $ } = mount({ fetchIpInfo, splashMs: 0 });
     expect(ipCalls).toBe(1);
     timers.step(4);
-    $(".loading-stage-actions .btn:not(.primary)").click();
+    $(".summary-actions .btn:not(.primary)").click();
     expect(app.results().stopped).toBe(true);
-    expect($(".loading-stage").hidden).toBe(true);
     expect($(".summary").hidden).toBe(false);
     expect($(".stopped-note").hidden).toBe(false);
     await Promise.resolve();
@@ -298,27 +317,40 @@ describe("check page", () => {
     expect(rejected.$(".ip-bar").dataset.state).toBe("unavailable");
   });
 
-  it("shows baseline ping and warning banners for client_blocked and intercepted networks", async () => {
+  it("passes userCountry promise to engine.start and shows ping, transport pills, and warning banners", async () => {
     let listener;
+    const startCalls = [];
     const engine = {
       registry: sampleRegistry(),
       plan: () => ({ categories: ["search"], services: 2 }),
-      start: (o, l) => { listener = l; return { stop() {} }; },
+      start: (o, l) => { startCalls.push(o); listener = l; return { stop() {} }; },
     };
     const html = pageHtml();
     document.documentElement.innerHTML = html.slice(html.indexOf("<head>"), html.lastIndexOf("</body>") + "</body>".length);
     mountApp(document, document.querySelector('[data-section="services"]'), {
       engine,
-      fetchIpInfo: async () => ({ ok: true, ip: "203.0.113.9", country: "US", city: "Perth" }),
+      splashMs: 0,
+      fetchIpInfo: async () => ({ ok: true, ip: "203.0.113.9", country: "VN", city: "Hanoi" }),
     });
+    expect(startCalls).toHaveLength(1);
+    expect(await startCalls[0].userCountry).toBe("VN");
     await Promise.resolve();
-    await Promise.resolve();
+    expect(document.querySelector(".ip-transport").hidden).toBe(true);
     expect(document.querySelector(".blocker-warn:not(.intercept-warn)").hidden).toBe(true);
     expect(document.querySelector(".intercept-warn").hidden).toBe(true);
-    listener({ type: "baseline", r0: 36.4, intercepted: true });
+
+    listener({ type: "baseline", r0: 36.4, intercepted: true, udp: "ok" });
     expect(document.querySelector(".ip-ping-val").textContent).toBe("36 ms");
+    expect(document.querySelector(".ip-transport").hidden).toBe(false);
+    const okPills = [...document.querySelectorAll(".ip-transport-pill")];
+    expect(okPills.map((p) => [p.textContent, p.dataset.tone])).toEqual([["HTTPS", "ok"], ["UDP", "ok"]]);
     expect(document.querySelector(".intercept-warn").hidden).toBe(false);
     expect(document.querySelector(".intercept-warn").textContent).toContain("captive portal");
+
+    listener({ type: "baseline", r0: 28, intercepted: false, udp: "timeout" });
+    const warnPills = [...document.querySelectorAll(".ip-transport-pill")];
+    expect(warnPills.map((p) => [p.textContent, p.dataset.tone])).toEqual([["HTTPS", "ok"], ["UDP blocked", "partial"]]);
+
     listener({
       type: "service",
       service: "google",

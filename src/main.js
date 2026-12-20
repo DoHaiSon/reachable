@@ -81,6 +81,7 @@ async function loadServices(section) {
   const rawCats = params.get("categories");
   const parsedCats = rawCats ? rawCats.split(",").map((c) => c.trim()).filter(Boolean) : [];
   const categories = parsedCats.length ? parsedCats : undefined;
+  const splashMs = params.has("no-splash") ? 0 : undefined;
   const { mountApp } = await import("./ui/app.js");
   if (params.has("demo")) {
     const { createFakeEngine } = await import("./ui/fake-engine.js");
@@ -101,7 +102,7 @@ async function loadServices(section) {
       colo: "SGN",
       source: "demo",
     });
-    return mountApp(section.ownerDocument, section, { engine, demo: true, categories, fetchIpInfo });
+    return mountApp(section.ownerDocument, section, { engine, demo: true, categories, fetchIpInfo, splashMs });
   }
   const [{ loadRegistry }, { createEngine }, { fetchIpInfo }] = await Promise.all([
     import("./engine/registry.js"),
@@ -111,7 +112,7 @@ async function loadServices(section) {
   const registry = await loadRegistry();
   const timeout = Number(params.get("probe-timeout"));
   const engine = createEngine({ registry, timeoutMs: Number.isFinite(timeout) && timeout >= 100 ? timeout : null });
-  return mountApp(section.ownerDocument, section, { engine, categories, fetchIpInfo });
+  return mountApp(section.ownerDocument, section, { engine, categories, fetchIpInfo, splashMs });
 }
 
 /** Loader of each section, by its ``data-section`` name. */

@@ -100,16 +100,18 @@ function installRafStub() {
  * Parameters
  * ----------
  * options
- *     Flags for ``reducedMotion`` and ``dark``.
+ *     Flags for ``reducedMotion``, ``dark``, and ``coarse``.
  */
-function mockMatchMedia({ reducedMotion = false, dark = false } = {}) {
+function mockMatchMedia({ reducedMotion = false, dark = false, coarse = false } = {}) {
   const listeners = new Map();
   window.matchMedia = vi.fn((query) => {
     const matches = query.includes("prefers-reduced-motion")
       ? reducedMotion
       : query.includes("prefers-color-scheme: dark")
         ? dark
-        : false;
+        : query.includes("pointer: coarse")
+          ? coarse
+          : false;
     return {
       matches,
       media: query,
@@ -280,32 +282,113 @@ describe("interactive canvas background", () => {
     expect(ctx.fillColors.some((c) => c.startsWith("rgba(77, 163, 255,") || c.startsWith("rgba(79, 208, 138,"))).toBe(true);
   });
 
-  it("draws a single static frame without an animation loop when prefers-reduced-motion is reduce", () => {
+  it("keeps desktop mouse interaction active under prefers-reduced-motion with calmer 0.25x drift", () => {
+    const randomValues = () => {
+      let s = 12345;
+      return () => {
+        s = (s * 16807) % 2147483647;
+        return (s - 1) / 2147483646;
+      };
+    };
+
+    const runDrift = (reducedMotion) => {
+      vi.spyOn(Math, "random").mockImplementation(randomValues());
+      const ctx = createMockCtx();
+      HTMLCanvasElement.prototype.getContext = vi.fn(() => ctx);
+      const rafStub = installRafStub();
+      mockMatchMedia({ reducedMotion });
+
+      const handle = mountInteractiveBg(document);
+      rafStub.step(0);
+      const firstArcs = ctx.arc.mock.calls.slice(0, 5).map(([x, y]) => [x, y]);
+      ctx.arc.mockClear();
+      rafStub.step(50);
+      const nextArcs = ctx.arc.mock.calls.slice(0, 5).map(([x, y]) => [x, y]);
+
+      // Pointer spotlight & click ripple remain active even when reducedMotion is true.
+      const moveEvent = new Event("pointermove");
+      moveEvent.clientX = 240;
+      moveEvent.clientY = 180;
+      window.dispatchEvent(moveEvent);
+      ctx.gradients.length = 0;
+      rafStub.step(66);
+      const gradientCount = ctx.gradients.length;
+
+      handle.destroy();
+      vi.restoreAllMocks();
+      const totalDelta = firstArcs.reduce((sum, [x, y], i) => sum + Math.hypot(nextArcs[i][0] - x, nextArcs[i][1] - y), 0);
+      return { totalDelta, gradientCount, rafCalls: rafStub.raf.mock.calls.length };
+    };
+
+    const normal = runDrift(false);
+    const reduced = runDrift(true);
+
+    expect(reduced.rafCalls).toBeGreaterThan(0);
+    expect(reduced.gradientCount).toBe(2);
+    expect(reduced.totalDelta).toBeGreaterThan(0);
+    expect(reduced.totalDelta / normal.totalDelta).toBeCloseTo(0.25, 1);
+  });
+
+  it("draws a single static frame without an animation loop on coarse-pointer or small mobile screens", () => {
+    const checkMobile = (setup) => {
+      const ctx = createMockCtx();
+      HTMLCanvasElement.prototype.getContext = vi.fn(() => ctx);
+      const rafStub = installRafStub();
+      setup();
+
+      const handle = mountInteractiveBg(document);
+      handles.push(handle);
+
+      expect(rafStub.raf).not.toHaveBeenCalled();
+      expect(ctx.clearRect).toHaveBeenCalledTimes(1);
+      expect(ctx.fillRect).toHaveBeenCalledTimes(1);
+      expect(ctx.arc).toHaveBeenCalled();
+
+      const moveEvent = new Event("pointermove");
+      moveEvent.clientX = 100;
+      moveEvent.clientY = 100;
+      window.dispatchEvent(moveEvent);
+      expect(rafStub.raf).not.toHaveBeenCalled();
+
+      window.innerWidth = 500;
+      window.dispatchEvent(new Event("resize"));
+      expect(ctx.clearRect).toHaveBeenCalledTimes(2);
+      expect(rafStub.raf).not.toHaveBeenCalled();
+      handle.destroy();
+    };
+
+    checkMobile(() => mockMatchMedia({ coarse: true }));
+    window.innerWidth = 480;
+    checkMobile(() => mockMatchMedia({ coarse: false }));
+  });
+
+  it("pauses animation when a <dialog open> is shown and supports manual pause/resume", async () => {
     const ctx = createMockCtx();
     HTMLCanvasElement.prototype.getContext = vi.fn(() => ctx);
     const rafStub = installRafStub();
-    mockMatchMedia({ reducedMotion: true });
+    mockMatchMedia();
 
     const handle = mountInteractiveBg(document);
     handles.push(handle);
+    expect(rafStub.pendingCount()).toBe(1);
 
-    expect(rafStub.raf).not.toHaveBeenCalled();
-    expect(ctx.clearRect).toHaveBeenCalledTimes(1);
-    expect(ctx.fillRect).toHaveBeenCalledTimes(1);
-    expect(ctx.arc).toHaveBeenCalled();
+    const dialog = document.createElement("dialog");
+    document.body.append(dialog);
+    await Promise.resolve();
+    expect(rafStub.pendingCount()).toBe(1);
 
-    // Pointer events should not trigger animation frames in reduced motion mode.
-    const moveEvent = new Event("pointermove");
-    moveEvent.clientX = 100;
-    moveEvent.clientY = 100;
-    window.dispatchEvent(moveEvent);
-    expect(rafStub.raf).not.toHaveBeenCalled();
+    dialog.setAttribute("open", "");
+    await Promise.resolve();
+    expect(rafStub.pendingCount()).toBe(0);
 
-    // Resize still redraws the static frame cleanly.
-    window.innerWidth = 800;
-    window.dispatchEvent(new Event("resize"));
-    expect(ctx.clearRect).toHaveBeenCalledTimes(2);
-    expect(rafStub.raf).not.toHaveBeenCalled();
+    dialog.removeAttribute("open");
+    await Promise.resolve();
+    expect(rafStub.pendingCount()).toBe(1);
+
+    handle.pause();
+    expect(rafStub.pendingCount()).toBe(0);
+    handle.resume();
+    expect(rafStub.pendingCount()).toBe(1);
   });
 
   it("pauses requestAnimationFrame when doc.hidden becomes true and resumes when visible", () => {

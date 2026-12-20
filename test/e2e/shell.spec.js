@@ -48,12 +48,15 @@ for (const [path] of PAGES) {
     await expect(page.locator("canvas.bg-canvas")).toBeVisible();
     await expect(page.locator("#main h1")).toBeVisible();
     if (path === "") {
+      await expect(page.locator("#splash")).toHaveCount(1);
       await expect(page.locator(".hero-chips .hero-chip")).toHaveCount(4);
     } else if (path === "how.html") {
+      await expect(page.locator("#splash")).toHaveCount(0);
       await expect(page.locator(".steps-grid > li")).toHaveCount(3);
       await expect(page.locator(".legend-grid > li")).toHaveCount(4);
       await expect(page.locator(".limits-grid > li")).toHaveCount(3);
     } else if (path === "about.html") {
+      await expect(page.locator("#splash")).toHaveCount(0);
       await expect(page.locator(".highlights-grid > li")).toHaveCount(4);
       await expect(page.locator(".credits-card")).toBeVisible();
       await expect(page.locator(".links-grid > a")).toHaveCount(4);
@@ -91,7 +94,8 @@ test("language switches between English and Vietnamese without a reload", async 
 });
 
 test("theme button cycles System, Light, Dark and the choice survives a reload", async ({ page }) => {
-  await page.goto("");
+  await page.goto("?no-splash");
+  await expect(page.locator("#splash")).toBeHidden({ timeout: 5000 });
   const button = page.locator(".theme-btn");
   const root = page.locator("html");
   await expect(button).toHaveAttribute("data-mode", "system");

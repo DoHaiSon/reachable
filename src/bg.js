@@ -1,8 +1,10 @@
 /**
  * Interactive 60fps HTML5 canvas ambient background (aurora cursor spotlight,
  * drifting network constellation, and click ripples). Adapts dynamically to
- * light/dark theme and respects ``prefers-reduced-motion: reduce`` and
- * ``document.hidden``.
+ * light/dark theme, keeps desktop mouse interaction active under
+ * ``prefers-reduced-motion: reduce`` with calmer ambient drift, renders a
+ * static frame on coarse-pointer/mobile screens, and pauses while
+ * ``document.hidden`` is true or any ``<dialog open>`` is shown.
  */
 import { isDark } from "./theme.js";
 
@@ -16,11 +18,11 @@ const MAX_PARTICLES = 65;
 
 const PALETTES = {
   light: {
-    auroraInner: "rgba(0, 96, 208, 0.16)",
-    auroraMid: "rgba(14, 165, 233, 0.11)",
+    auroraInner: "rgba(0, 96, 208, 0.21)",
+    auroraMid: "rgba(14, 165, 233, 0.12)",
     auroraOuter: "rgba(122, 63, 209, 0.06)",
     auroraEdge: "rgba(0, 96, 208, 0)",
-    spotlightInner: "rgba(0, 96, 208, 0.12)",
+    spotlightInner: "rgba(0, 96, 208, 0.162)",
     spotlightEdge: "rgba(122, 63, 209, 0)",
     nodeA: [0, 96, 208],
     nodeB: [122, 63, 209],
@@ -30,11 +32,11 @@ const PALETTES = {
     ripple: [0, 96, 208],
   },
   dark: {
-    auroraInner: "rgba(77, 163, 255, 0.22)",
-    auroraMid: "rgba(79, 208, 138, 0.13)",
-    auroraOuter: "rgba(145, 110, 255, 0.08)",
+    auroraInner: "rgba(77, 163, 255, 0.28)",
+    auroraMid: "rgba(79, 208, 138, 0.14)",
+    auroraOuter: "rgba(145, 110, 255, 0.09)",
     auroraEdge: "rgba(77, 163, 255, 0)",
-    spotlightInner: "rgba(77, 163, 255, 0.16)",
+    spotlightInner: "rgba(77, 163, 255, 0.216)",
     spotlightEdge: "rgba(79, 208, 138, 0)",
     nodeA: [77, 163, 255],
     nodeB: [79, 208, 138],
@@ -147,9 +149,10 @@ function activePalette(doc, darkMql) {
 /**
  * Mount the interactive ambient ``<canvas class="bg-canvas">`` onto
  * ``doc.body``. Reuses an existing canvas if present, safely no-ops when 2D
- * context is unavailable, draws a single static frame under
- * ``prefers-reduced-motion: reduce``, and pauses animation while
- * ``doc.hidden`` is true.
+ * context is unavailable, keeps desktop mouse interaction active even under
+ * ``prefers-reduced-motion: reduce`` (with calmer ambient drift), draws a
+ * single static frame on coarse-pointer/mobile screens, and pauses animation
+ * while ``doc.hidden`` is true or any ``<dialog open>`` is present.
  *
  * Parameters
  * ----------
@@ -158,10 +161,10 @@ function activePalette(doc, darkMql) {
  *
  * Returns
  * -------
- * Handle object ``{ destroy }`` to cancel animation and detach listeners.
+ * Handle object ``{ destroy, pause, resume }``.
  */
 export function mountInteractiveBg(doc) {
-  if (!doc || !doc.body) return { destroy() {} };
+  if (!doc || !doc.body) return { destroy() {}, pause() {}, resume() {} };
 
   let canvas = doc.querySelector("canvas.bg-canvas");
   const created = !canvas;
@@ -192,6 +195,8 @@ export function mountInteractiveBg(doc) {
   }
   if (!ctx) {
     return {
+      pause() {},
+      resume() {},
       destroy() {
         if (created) canvas.remove();
       },
@@ -202,6 +207,8 @@ export function mountInteractiveBg(doc) {
   const darkMql = win.matchMedia?.("(prefers-color-scheme: dark)") || null;
   const motionMql = win.matchMedia?.("(prefers-reduced-motion: reduce)") || null;
   const reducedMotion = Boolean(motionMql?.matches);
+  const isMobile = Boolean(win.matchMedia?.("(pointer: coarse)").matches || (win.innerWidth || 1024) <= 640);
+  const driftScale = reducedMotion ? 0.25 : 1;
 
   let width = 1024;
   let height = 768;
@@ -216,7 +223,11 @@ export function mountInteractiveBg(doc) {
   let pointerMoved = false;
   let rafId = null;
   let lastTime = 0;
+  let paused = false;
   let destroyed = false;
+
+  const hasOpenDialog = () => Boolean(doc.querySelector?.("dialog[open]"));
+  const shouldPause = () => destroyed || isMobile || doc.hidden || paused || hasOpenDialog();
 
   const syncSize = () => {
     const prevW = width;
@@ -299,9 +310,9 @@ export function mountInteractiveBg(doc) {
       cursorY += (targetY - cursorY) * Math.min(1, LERP_FACTOR * dt);
 
       for (const p of particles) {
-        p.x += p.vx * dt;
-        p.y += p.vy * dt;
-        p.phase += 0.025 * dt;
+        p.x += p.vx * dt * driftScale;
+        p.y += p.vy * dt * driftScale;
+        p.phase += 0.025 * dt * driftScale;
 
         if (pointerMoved) {
           const dx = cursorX - p.x;
@@ -363,7 +374,7 @@ export function mountInteractiveBg(doc) {
         if (dSq < pointerDistSq) {
           proximity = 1 - Math.sqrt(dSq) / POINTER_RADIUS;
           ctx.lineWidth = 0.8 + proximity * 0.7;
-          ctx.strokeStyle = rgba(palette.pointerLine, proximity * 0.48);
+          ctx.strokeStyle = rgba(palette.pointerLine, Math.min(0.85, proximity * 0.65));
           ctx.beginPath();
           ctx.moveTo(p.x, p.y);
           ctx.lineTo(cursorX, cursorY);
@@ -373,7 +384,7 @@ export function mountInteractiveBg(doc) {
 
       const pulse = dt > 0 ? Math.sin(p.phase + now * 0.0005) * 0.12 : 0;
       const nodeRgb = p.tone === 0 ? palette.nodeA : palette.nodeB;
-      const nodeAlpha = Math.min(0.95, Math.max(0.25, p.alpha + pulse + proximity * 0.32));
+      const nodeAlpha = Math.min(0.95, Math.max(0.25, p.alpha + pulse + proximity * 0.38));
       const nodeRadius = p.radius + proximity * 0.9;
       ctx.fillStyle = rgba(nodeRgb, nodeAlpha);
       ctx.beginPath();
@@ -408,14 +419,14 @@ export function mountInteractiveBg(doc) {
   };
 
   const tick = (now = 0) => {
-    if (destroyed || doc.hidden) {
+    if (shouldPause()) {
       rafId = null;
       return;
     }
     const dt = lastTime ? Math.min(50, Math.max(0, now - lastTime)) / 16.6667 : 1;
     lastTime = now;
     drawFrame(now, dt);
-    if (!destroyed && !doc.hidden && typeof win.requestAnimationFrame === "function") {
+    if (!shouldPause() && typeof win.requestAnimationFrame === "function") {
       rafId = win.requestAnimationFrame(tick);
     } else {
       rafId = null;
@@ -423,13 +434,18 @@ export function mountInteractiveBg(doc) {
   };
 
   const startLoop = () => {
-    if (destroyed || reducedMotion || doc.hidden || rafId !== null) return;
+    if (shouldPause() || rafId !== null) return;
     if (typeof win.requestAnimationFrame !== "function") {
       drawFrame(0, 0);
       return;
     }
     lastTime = 0;
     rafId = win.requestAnimationFrame(tick);
+  };
+
+  const syncPause = () => {
+    if (shouldPause()) stopLoop();
+    else startLoop();
   };
 
   const onPointerMove = (event) => {
@@ -453,42 +469,63 @@ export function mountInteractiveBg(doc) {
 
   const onResize = () => {
     syncSize();
-    if (reducedMotion || typeof win.requestAnimationFrame !== "function") {
+    if (isMobile || paused || hasOpenDialog() || typeof win.requestAnimationFrame !== "function") {
       drawFrame(0, 0);
     }
   };
 
   const onVisibilityChange = () => {
-    if (doc.hidden) {
-      stopLoop();
-    } else if (!reducedMotion) {
-      startLoop();
-    }
+    syncPause();
   };
 
   const onThemeChange = () => {
-    if (reducedMotion || typeof win.requestAnimationFrame !== "function") {
+    if (isMobile || paused || hasOpenDialog() || typeof win.requestAnimationFrame !== "function") {
       drawFrame(0, 0);
     }
   };
+
+  const nodeHasDialog = (node) => Boolean(
+    node && node.nodeType === 1 && (node.tagName === "DIALOG" || node.querySelector?.("dialog")),
+  );
 
   syncSize();
   win.addEventListener("resize", onResize, { passive: true });
   doc.addEventListener("visibilitychange", onVisibilityChange);
   darkMql?.addEventListener?.("change", onThemeChange);
 
-  let observer = null;
-  if (typeof win.MutationObserver === "function" && doc.documentElement) {
-    observer = new win.MutationObserver(onThemeChange);
-    observer.observe(doc.documentElement, { attributes: true, attributeFilter: ["data-theme"] });
+  let themeObserver = null;
+  let dialogObserver = null;
+  if (typeof win.MutationObserver === "function") {
+    if (doc.documentElement) {
+      themeObserver = new win.MutationObserver(onThemeChange);
+      themeObserver.observe(doc.documentElement, { attributes: true, attributeFilter: ["data-theme"] });
+    }
+    if (!isMobile) {
+      dialogObserver = new win.MutationObserver((mutations) => {
+        for (const m of mutations) {
+          if (m.type === "attributes" && m.target?.tagName === "DIALOG") {
+            syncPause();
+            return;
+          }
+          if (m.type === "childList") {
+            const touched = [...(m.addedNodes || []), ...(m.removedNodes || [])].some(nodeHasDialog);
+            if (touched) {
+              syncPause();
+              return;
+            }
+          }
+        }
+      });
+      dialogObserver.observe(doc.body, { attributes: true, attributeFilter: ["open"], childList: true, subtree: true });
+    }
   }
 
-  if (reducedMotion || typeof win.requestAnimationFrame !== "function") {
+  if (isMobile || typeof win.requestAnimationFrame !== "function") {
     drawFrame(0, 0);
   } else {
     win.addEventListener("pointermove", onPointerMove, { passive: true });
     win.addEventListener("pointerdown", onPointerDown, { passive: true });
-    if (doc.hidden) {
+    if (shouldPause()) {
       drawFrame(0, 0);
     } else {
       startLoop();
@@ -496,6 +533,14 @@ export function mountInteractiveBg(doc) {
   }
 
   const handle = {
+    pause() {
+      paused = true;
+      stopLoop();
+    },
+    resume() {
+      paused = false;
+      syncPause();
+    },
     destroy() {
       if (destroyed) return;
       destroyed = true;
@@ -505,7 +550,8 @@ export function mountInteractiveBg(doc) {
       win.removeEventListener("pointerdown", onPointerDown);
       doc.removeEventListener("visibilitychange", onVisibilityChange);
       darkMql?.removeEventListener?.("change", onThemeChange);
-      observer?.disconnect();
+      themeObserver?.disconnect();
+      dialogObserver?.disconnect();
       mountedCanvases.delete(canvas);
       if (created) {
         canvas.remove();

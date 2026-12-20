@@ -105,6 +105,7 @@ async function runFull(page, query = "") {
   const qs = ["categories=" + CATS.join(","), query].filter(Boolean).join("&");
   await page.goto("?" + qs);
   await expect(page.locator('.summary-actions .btn.primary:has-text("Check again")')).toBeVisible({ timeout: 45000 });
+  await expect(page.locator("#splash")).toBeHidden({ timeout: 5000 });
 }
 
 /**
