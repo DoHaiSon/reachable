@@ -343,17 +343,27 @@ describe("check page", () => {
     expect(document.querySelector(".blocker-warn:not(.intercept-warn)").hidden).toBe(true);
     expect(document.querySelector(".intercept-warn").hidden).toBe(true);
 
-    listener({ type: "baseline", r0: 36.4, intercepted: true, udp: "ok" });
+    listener({ type: "baseline", r0: 36.4, intercepted: true, udp: "ok", altPorts: "ok", ws: "ok" });
     expect(document.querySelector(".ip-ping-val").textContent).toBe("36 ms");
     expect(document.querySelector(".ip-transport").hidden).toBe(false);
     const okPills = [...document.querySelectorAll(".ip-transport-pill")];
-    expect(okPills.map((p) => [p.textContent, p.dataset.tone])).toEqual([["HTTPS", "ok"], ["UDP", "ok"]]);
+    expect(okPills.map((p) => [p.textContent, p.dataset.tone])).toEqual([
+      ["HTTPS", "ok"],
+      ["Non-443 ports OK", "ok"],
+      ["UDP", "ok"],
+      ["WSS OK", "ok"],
+    ]);
     expect(document.querySelector(".intercept-warn").hidden).toBe(false);
     expect(document.querySelector(".intercept-warn").textContent).toContain("captive portal");
 
-    listener({ type: "baseline", r0: 28, intercepted: false, udp: "timeout" });
+    listener({ type: "baseline", r0: 28, intercepted: false, udp: "timeout", altPorts: "fail", ws: "timeout" });
     const warnPills = [...document.querySelectorAll(".ip-transport-pill")];
-    expect(warnPills.map((p) => [p.textContent, p.dataset.tone])).toEqual([["HTTPS", "ok"], ["UDP blocked", "partial"]]);
+    expect(warnPills.map((p) => [p.textContent, p.dataset.tone])).toEqual([
+      ["HTTPS", "ok"],
+      ["Non-443 ports blocked", "partial"],
+      ["UDP blocked", "partial"],
+      ["WSS blocked", "partial"],
+    ]);
 
     listener({
       type: "service",

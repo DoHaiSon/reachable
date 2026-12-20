@@ -198,10 +198,11 @@ describe("client_blocked verdicts", () => {
   });
 });
 
-describe("regionRejected and udpBlocked verdicts", () => {
-  it("lists provider_rejects and udp_blocked in REASONS", () => {
+describe("regionRejected, altPortsBlocked and udpBlocked verdicts", () => {
+  it("lists provider_rejects, udp_blocked and alt_ports_blocked in REASONS", () => {
     expect(REASONS).toContain("provider_rejects");
     expect(REASONS).toContain("udp_blocked");
+    expect(REASONS).toContain("alt_ports_blocked");
   });
 
   it("returns provider_rejects when ok or partial and regionRejected is true", () => {
@@ -216,13 +217,22 @@ describe("regionRejected and udpBlocked verdicts", () => {
     };
     expect(serviceVerdict({ planes: clientPartial, regionRejected: true }))
       .toEqual({ verdict: "provider_rejects", reason: "provider_rejects", excluded: false, confidence: "high" });
-    expect(serviceVerdict({ planes: OK, regionRejected: true, udpBlocked: true }))
+    expect(serviceVerdict({ planes: OK, regionRejected: true, udpBlocked: true, altPortsBlocked: true }))
       .toEqual({ verdict: "provider_rejects", reason: "provider_rejects", excluded: false, confidence: "high" });
   });
 
   it("does not turn a full failure into provider_rejects", () => {
     expect(serviceVerdict({ planes: FAIL, r: R_OK, d: D_OK, snapshotAgeDays: 0, regionRejected: true }))
       .toEqual({ verdict: "blocked", reason: "blocked_here", excluded: false, confidence: "high" });
+  });
+
+  it("returns partial alt_ports_blocked before udp_blocked when browser is ok", () => {
+    expect(serviceVerdict({ planes: OK, altPortsBlocked: true }))
+      .toEqual({ verdict: "partial", reason: "alt_ports_blocked", excluded: false, confidence: "high" });
+    expect(serviceVerdict({ planes: OK, altPortsBlocked: true, udpBlocked: true }))
+      .toEqual({ verdict: "partial", reason: "alt_ports_blocked", excluded: false, confidence: "high" });
+    expect(serviceVerdict({ planes: FAIL, altPortsBlocked: true }))
+      .toEqual({ verdict: "blocked", reason: "blocked_no_reference", excluded: false, confidence: "low" });
   });
 
   it("returns partial udp_blocked when browser is ok and udpBlocked is true", () => {

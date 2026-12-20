@@ -23,6 +23,11 @@ export const FALLBACK_PATHS = ["/robots.txt", "/"];
 // below this limit a missing entry means the request did not finish normally.
 const RESOURCE_BUFFER_SAFE_LIMIT = 1500;
 export const STUN_SERVERS = ["stun:stun.l.google.com:19302", "stun:stun.cloudflare.com:3478"];
+export const ALT_PORT_URLS = [
+  "https://www.cloudflare.com:8443/favicon.ico",
+  "https://www.cloudflare.com:2053/favicon.ico",
+];
+export const WS_BASELINE_URLS = ["wss://echo.websocket.org/"];
 
 /**
  * Fill a probe context with the browser defaults.
@@ -47,8 +52,10 @@ export function engineContext(ctx = {}) {
     && typeof globalThis.performance?.getEntriesByName === "function";
   return {
     fetchImpl: ctx.fetchImpl || ((url, init) => globalThis.fetch(url, init)),
-    WebSocketImpl: ctx.WebSocketImpl || globalThis.WebSocket,
-    RTCPeerConnectionImpl: ctx.RTCPeerConnectionImpl || globalThis.RTCPeerConnection,
+    WebSocketImpl: ctx.WebSocketImpl !== undefined ? ctx.WebSocketImpl : globalThis.WebSocket,
+    RTCPeerConnectionImpl: ctx.RTCPeerConnectionImpl !== undefined
+      ? ctx.RTCPeerConnectionImpl
+      : globalThis.RTCPeerConnection,
     now: ctx.now || (() => performance.now()),
     clock: ctx.clock || (() => Date.now()),
     sleep: ctx.sleep || ((ms) => new Promise((resolve) => setTimeout(resolve, ms))),
@@ -594,4 +601,175 @@ export async function probeUdp(ctx = {}) {
     clearTimeout(timer);
     if (onAbort) env.signal.removeEventListener("abort", onAbort);
   }
+}
+
+/**
+ * Probe multiple URLs in parallel and finish as soon as one succeeds.
+ *
+ * Parameters
+ * ----------
+ * urls
+ *     List of target URLs.
+ * startFor
+ *     Function mapping a URL to a timedAttempt start callback.
+ * timeoutMs
+ *     Timeout in milliseconds for each attempt.
+ * env
+ *     Full probe context.
+ *
+ * Returns
+ * -------
+ * Object with startedAt, t_ms, outcome ("ok", "fail" or "timeout") and
+ * entries (list of {url, outcome, t_ms}). Rejects with an AbortError when the
+ * run's signal fires.
+ */
+async function probeFirstOk(urls, startFor, timeoutMs, env) {
+  if (env.signal && env.signal.aborted) throw abortError();
+  const startedAt = env.clock();
+  const started = env.now();
+  if (!urls.length) {
+    return { startedAt, t_ms: 0, outcome: "fail", entries: [] };
+  }
+  const local = new AbortController();
+  let onParentAbort = null;
+  if (env.signal) {
+    onParentAbort = () => local.abort();
+    env.signal.addEventListener("abort", onParentAbort, { once: true });
+  }
+  const localEnv = { ...env, signal: local.signal };
+  try {
+    const entries = await Promise.all(urls.map(async (url) => {
+      try {
+        const res = await timedAttempt(startFor(url), timeoutMs, localEnv);
+        if (res.outcome === "ok") local.abort();
+        return { url, outcome: res.outcome, t_ms: res.t_ms };
+      } catch (error) {
+        if (env.signal && env.signal.aborted) throw abortError();
+        if (error && error.name === "AbortError") {
+          const t_ms = Math.round((env.now() - started) * 10) / 10;
+          return { url, outcome: "timeout", t_ms };
+        }
+        throw error;
+      }
+    }));
+    if (env.signal && env.signal.aborted) throw abortError();
+    const t_ms = Math.round((env.now() - started) * 10) / 10;
+    let outcome = "fail";
+    if (entries.some((item) => item.outcome === "ok")) outcome = "ok";
+    else if (entries.every((item) => item.outcome === "timeout")) outcome = "timeout";
+    return { startedAt, t_ms, outcome, entries };
+  } finally {
+    if (onParentAbort) env.signal.removeEventListener("abort", onParentAbort);
+    local.abort();
+  }
+}
+
+/**
+ * Build fallback URLs by replacing /favicon.ico with /robots.txt.
+ *
+ * Parameters
+ * ----------
+ * urls
+ *     Initial target URLs.
+ *
+ * Returns
+ * -------
+ * Fallback URLs when any entry uses /favicon.ico, else an empty list.
+ */
+function altPortFallbacks(urls) {
+  const next = urls.map((url) => url.replace(/\/favicon\.ico(?=[?#]|$)/, "/robots.txt"));
+  return next.some((url, index) => url !== urls[index]) ? next : [];
+}
+
+/**
+ * Probe non-443 HTTPS ports in parallel to detect port-443-only firewalls.
+ *
+ * Parameters
+ * ----------
+ * ctx
+ *     Probe context (see engineContext) plus timeoutMs or r0, altPortUrls
+ *     to replace the default non-443 URLs, and retry (default true).
+ *
+ * Returns
+ * -------
+ * A promise of a ProbeResult with host "ports:8443,2053", plane "realtime",
+ * type "alt_ports", outcome ("ok", "fail" or "timeout"), t_ms, attempt (1, or
+ * 2 when falling back from /favicon.ico to /robots.txt), started_at, hint and
+ * ports (list of {url, port, outcome, t_ms}). outcome is "ok" as soon as one
+ * port answers. Rejects with an AbortError when the run's signal fires.
+ */
+export async function probeAltPorts(ctx = {}) {
+  const env = engineContext(ctx);
+  if (env.signal && env.signal.aborted) throw abortError();
+  const timeoutMs = Number.isFinite(ctx.timeoutMs) ? ctx.timeoutMs : timeoutFor(ctx.r0);
+  const urls = ctx.altPortUrls || ALT_PORT_URLS;
+  const runBatch = (batch) => probeFirstOk(
+    batch,
+    (url) => httpsAttempt(url, env, { method: "GET", mode: "no-cors" }),
+    timeoutMs,
+    env,
+  );
+  let res = await runBatch(urls);
+  const startedAt = res.startedAt;
+  let attempt = 1;
+  if (res.outcome === "fail" && ctx.retry !== false) {
+    const fallbacks = altPortFallbacks(urls);
+    if (fallbacks.length) {
+      await env.sleep(RETRY_DELAY_MS);
+      if (env.signal && env.signal.aborted) throw abortError();
+      res = await runBatch(fallbacks);
+      attempt = 2;
+    }
+  }
+  const ports = res.entries.map((entry) => {
+    let port = null;
+    try { port = Number(new URL(entry.url).port) || null; } catch { port = null; }
+    return { url: entry.url, port, outcome: entry.outcome, t_ms: entry.t_ms };
+  });
+  return {
+    host: "ports:8443,2053",
+    plane: "realtime",
+    type: "alt_ports",
+    outcome: res.outcome,
+    t_ms: res.t_ms,
+    attempt,
+    started_at: startedAt,
+    hint: hintFor({ outcome: res.outcome, t_ms: res.t_ms }, timeoutMs),
+    ports,
+  };
+}
+
+/**
+ * Probe WebSocket connectivity against baseline echo endpoints in parallel.
+ *
+ * Parameters
+ * ----------
+ * ctx
+ *     Probe context (see engineContext) plus timeoutMs or r0, and
+ *     wsBaselineUrls to replace the default WebSocket baseline URLs.
+ *
+ * Returns
+ * -------
+ * A promise of a ProbeResult with host "wss", plane "realtime", type "ws",
+ * outcome ("ok", "fail" or "timeout"), t_ms, attempt 1, started_at and hint.
+ * Resolves to null when WebSocket is unavailable. Rejects with an AbortError
+ * when the run's signal fires.
+ */
+export async function probeWsBaseline(ctx = {}) {
+  const env = engineContext(ctx);
+  if (typeof env.WebSocketImpl !== "function") return null;
+  if (env.signal && env.signal.aborted) throw abortError();
+  const timeoutMs = Number.isFinite(ctx.timeoutMs) ? ctx.timeoutMs : timeoutFor(ctx.r0);
+  const urls = ctx.wsBaselineUrls || WS_BASELINE_URLS;
+  const res = await probeFirstOk(urls, (url) => wsAttempt(url, env), timeoutMs, env);
+  return {
+    host: "wss",
+    plane: "realtime",
+    type: "ws",
+    outcome: res.outcome,
+    t_ms: res.t_ms,
+    attempt: 1,
+    started_at: res.startedAt,
+    hint: hintFor({ outcome: res.outcome, t_ms: res.t_ms }, timeoutMs),
+  };
 }

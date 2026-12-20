@@ -161,22 +161,27 @@ services:
 
   # games
   - {id: roblox, name: Roblox, category: games, popularity_rank: 1, homepage: "https://www.roblox.com/",
+     needs_alt_ports: true,
      hosts: [{host: www.roblox.com, plane: web, sample_ok: true}, {host: auth.roblox.com, plane: auth, sample_ok: true}, {host: apis.roblox.com, plane: api, sample_ok: true}]}
   - {id: playstation, name: PlayStation, category: games, popularity_rank: 2, homepage: "https://www.playstation.com/",
      hosts: [{host: www.playstation.com, plane: web, sample_ok: true}, {host: store.playstation.com, plane: web, sample_ok: true}, {host: my.account.sony.com, plane: auth, sample_ok: true}]}
   - {id: xbox, name: Xbox, category: games, owner: microsoft, popularity_rank: 3, homepage: "https://www.xbox.com/",
      hosts: [{host: www.xbox.com, plane: web, sample_ok: true}]}
   - {id: epicgames, name: Epic Games and Fortnite, category: games, popularity_rank: 4, homepage: "https://www.epicgames.com/",
+     needs_alt_ports: true,
      hosts: [{host: static-assets-prod.epicgames.com, plane: web, sample_ok: true}, {host: cdn1.epicgames.com, plane: data, sample_ok: true}]}
   - {id: steam, name: Steam, category: games, owner: valve, popularity_rank: 5, homepage: "https://store.steampowered.com/",
+     needs_alt_ports: true,
      hosts: [{host: store.steampowered.com, plane: web, sample_ok: true}, {host: steamcommunity.com, plane: web, sample_ok: true}, {host: api.steampowered.com, plane: api, sample_ok: true}]}
   - {id: ea, name: EA and FC, category: games, popularity_rank: 6, homepage: "https://www.ea.com/",
      hosts: [{host: accounts.ea.com, plane: auth, path: /robots.txt, sample_ok: true}, {host: api1.origin.com, plane: api, sample_ok: true}]}
   - {id: blizzard, name: Blizzard and Battle.net, category: games, popularity_rank: 7, homepage: "https://www.blizzard.com/",
      hosts: [{host: www.blizzard.com, plane: web, sample_ok: true}, {host: account.battle.net, plane: auth, sample_ok: true}]}
   - {id: minecraft, name: Minecraft, category: games, owner: microsoft, popularity_rank: 8, homepage: "https://www.minecraft.net/",
+     needs_alt_ports: true,
      hosts: [{host: feedback.minecraft.net, plane: web, sample_ok: true}, {host: api.mojang.com, plane: api, sample_ok: true}]}
   - {id: riot, name: Riot Games and League of Legends, category: games, popularity_rank: 9, homepage: "https://www.riotgames.com/",
+     needs_alt_ports: true,
      hosts: [{host: www.riotgames.com, plane: web, sample_ok: true}, {host: auth.riotgames.com, plane: auth, sample_ok: true}]}
   - {id: nintendo, name: Nintendo, category: games, popularity_rank: 10, homepage: "https://www.nintendo.com/",
      hosts: [{host: www.nintendo.com, plane: web, sample_ok: true}, {host: accounts.nintendo.com, plane: auth, sample_ok: true}]}
@@ -382,6 +387,7 @@ services:
   # meetings
   - {id: zoom, name: Zoom, category: meetings, popularity_rank: 1, homepage: "https://www.zoom.com/",
      needs_udp: true,
+     needs_alt_ports: true,
      hosts: [{host: www.zoom.com, plane: web, sample_ok: true}, {host: zoom.us, plane: web, sample_ok: true}]}
   - {id: gmeet, name: Google Meet, category: meetings, owner: google, popularity_rank: 2, homepage: "https://meet.google.com/",
      needs_udp: true,
@@ -405,45 +411,59 @@ services:
   # remote
   - {id: teamviewer, name: TeamViewer, category: remote, popularity_rank: 1, homepage: "https://www.teamviewer.com/",
      needs_udp: true,
+     needs_alt_ports: true,
      hosts: [{host: www.teamviewer.com, plane: web, sample_ok: true}, {host: web.teamviewer.com, plane: web, sample_ok: true}, {host: login.teamviewer.com, plane: auth, sample_ok: true}]}
   - {id: anydesk, name: AnyDesk, category: remote, popularity_rank: 2, homepage: "https://anydesk.com/",
      needs_udp: true,
+     needs_alt_ports: true,
      hosts: [{host: support.anydesk.com, plane: web, sample_ok: true}, {host: download.anydesk.com, plane: data, sample_ok: true}]}
   - {id: chromeremote, name: Chrome Remote Desktop, category: remote, owner: google, popularity_rank: 3, homepage: "https://remotedesktop.google.com/",
      hosts: [{host: remotedesktop.google.com, plane: web, sample_ok: true}]}
   - {id: screenconnect, name: ScreenConnect, category: remote, popularity_rank: 4, homepage: "https://www.screenconnect.com/",
      needs_udp: true,
+     needs_alt_ports: true,
      hosts: [{host: app.screenconnect.com, plane: web, sample_ok: true}, {host: download.screenconnect.com, plane: data, sample_ok: true}]}
   - {id: tailscale, name: Tailscale, category: remote, popularity_rank: 5, homepage: "https://tailscale.com/",
      needs_udp: true,
+     needs_alt_ports: true,
      hosts: [{host: tailscale.com, plane: web, sample_ok: true}, {host: login.tailscale.com, plane: auth, sample_ok: true}, {host: controlplane.tailscale.com, plane: api, sample_ok: true}]}
   - {id: cfwarp, name: Cloudflare WARP and Tunnel, category: remote, owner: cloudflare, popularity_rank: 6, homepage: "https://one.one.one.one/",
      needs_udp: true,
+     needs_alt_ports: true,
      hosts: [{host: one.one.one.one, plane: web, sample_ok: true}, {host: api.cloudflareclient.com, plane: api, sample_ok: true}]}
   - {id: nordvpn, name: NordVPN, category: remote, popularity_rank: 7, homepage: "https://nordvpn.com/",
      needs_udp: true,
+     needs_alt_ports: true,
      hosts: [{host: nordvpn.com, plane: web, path: /robots.txt, sample_ok: true}, {host: api.nordvpn.com, plane: api, sample_ok: true}]}
   - {id: protonvpn, name: Proton VPN, category: remote, owner: proton, popularity_rank: 8, homepage: "https://protonvpn.com/",
      needs_udp: true,
+     needs_alt_ports: true,
      hosts: [{host: protonvpn.com, plane: web, sample_ok: true}]}
   - {id: expressvpn, name: ExpressVPN, category: remote, popularity_rank: 9, homepage: "https://www.expressvpn.com/",
      needs_udp: true,
+     needs_alt_ports: true,
      hosts: [{host: www.expressvpn.com, plane: web, sample_ok: true}]}
   - {id: parsec, name: Parsec, category: remote, popularity_rank: 10, homepage: "https://parsec.app/",
      needs_udp: true,
+     needs_alt_ports: true,
      hosts: [{host: parsec.app, plane: web, sample_ok: true}]}
   - {id: rustdesk, name: RustDesk, category: remote, popularity_rank: 11, homepage: "https://rustdesk.com/",
      needs_udp: true,
+     needs_alt_ports: true,
      hosts: [{host: rustdesk.com, plane: web, sample_ok: true}]}
   - {id: zerotier, name: ZeroTier, category: remote, popularity_rank: 12, homepage: "https://www.zerotier.com/",
      needs_udp: true,
+     needs_alt_ports: true,
      hosts: [{host: www.zerotier.com, plane: web, sample_ok: true}, {host: my.zerotier.com, plane: web, sample_ok: true}]}
   - {id: ngrok, name: ngrok, category: remote, popularity_rank: 13, homepage: "https://ngrok.com/",
+     needs_alt_ports: true,
      hosts: [{host: ngrok.com, plane: web, sample_ok: true}, {host: dashboard.ngrok.com, plane: web, sample_ok: true}]}
   - {id: tor, name: Tor, category: remote, popularity_rank: 14, homepage: "https://www.torproject.org/",
+     needs_alt_ports: true,
      hosts: [{host: www.torproject.org, plane: web, sample_ok: true}, {host: dist.torproject.org, plane: data, sample_ok: true}]}
   - {id: mullvad, name: Mullvad VPN, category: remote, popularity_rank: 15, homepage: "https://mullvad.net/",
      needs_udp: true,
+     needs_alt_ports: true,
      hosts: [{host: mullvad.net, plane: web, sample_ok: true}]}
 
   # vn_public: VNeID first (user decision). Login is what matters, the web page is context only.

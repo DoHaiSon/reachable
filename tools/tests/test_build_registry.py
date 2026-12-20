@@ -62,11 +62,12 @@ def test_minimal_source_builds_in_contract_shape():
     assert [c["order"] for c in reg["categories"]] == list(range(1, 19))
     service = reg["services"][0]
     assert set(service) == {"id", "name", "category", "owner", "popularity_rank", "homepage",
-                            "geo_restricted", "blocked_regions", "needs_udp", "icon"}
+                            "geo_restricted", "blocked_regions", "needs_udp", "needs_alt_ports", "icon"}
     assert service["owner"] == service["id"]
     assert service["geo_restricted"] is None
     assert service["blocked_regions"] == []
     assert service["needs_udp"] is False
+    assert service["needs_alt_ports"] is False
     assert service["icon"] == {"source": "monogram"}
     host = reg["hosts"][0]
     assert host == {"host": "www.social.example", "service": "s-social", "plane": "web",
@@ -205,6 +206,18 @@ def test_needs_udp_validation():
     assert "needs_udp must be true or false" in problems_of(src)
 
 
+def test_needs_alt_ports_validation():
+    src = minimal_source()
+    src["services"][0]["needs_alt_ports"] = True
+    assert br.build(src, NOW)["services"][0]["needs_alt_ports"] is True
+
+    src["services"][0]["needs_alt_ports"] = "yes"
+    assert "needs_alt_ports must be true or false" in problems_of(src)
+
+    src["services"][0]["needs_alt_ports"] = None
+    assert "needs_alt_ports must be true or false" in problems_of(src)
+
+
 def test_capability_hosts_must_belong_to_its_service():
     src = minimal_source()
     src["capabilities"][0]["steps"][0]["hosts"] = ["www.social.example"]
@@ -308,6 +321,10 @@ def test_repository_registry_is_valid_and_up_to_date():
     assert "douyin" in by_id
     assert "HK" in by_id["openai"]["blocked_regions"]
     assert by_id["screenconnect"]["needs_udp"] is True
+    assert by_id["screenconnect"]["needs_alt_ports"] is True
+    assert by_id["steam"]["needs_alt_ports"] is True
+    assert by_id["riot"]["needs_alt_ports"] is True
+    assert by_id["google"]["needs_alt_ports"] is False
     vn = [s for s in reg["services"] if s["category"] == "vn_public"]
     assert vn[0]["id"] == "vneid" and vn[0]["geo_restricted"] == "VN"
     login = next(c for c in reg["capabilities"] if c["id"] == "vneid_login")
