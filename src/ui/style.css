@@ -1176,7 +1176,7 @@ dialog.sheet::backdrop { background: var(--backdrop); }
   .cat-card, .tile-link, .card { border-color: var(--text); }
 }
 
-/* ---------- Footer: one line, File Drop style ---------- */
+/* ---------- Footer: one line ---------- */
 #site-footer { padding: 0 0 calc(16px + env(safe-area-inset-bottom)); }
 .foot-line {
   display: flex;
