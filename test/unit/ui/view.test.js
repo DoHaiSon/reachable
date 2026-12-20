@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
-  VERDICT_LOOK, applyEvent, band, cardLabel, createResults, isHost, joinNames, monogram, parseHosts,
+  VERDICT_LOOK, applyEvent, band, cardLabel, createResults, hasClientBlocked, isHost, joinNames, monogram, parseHosts,
   servicesOf, sortPlanes, summarize, summaryKey,
 } from "../../../src/ui/view.js";
 import { sampleRegistry } from "../../../src/ui/sample-registry.js";
@@ -125,5 +125,15 @@ describe("offline and sampled totals", () => {
     applyEvent(results, { type: "service", service: "a", category: "games", planes: [], verdict });
     applyEvent(results, { type: "service", service: "b", category: "games", planes: [], verdict });
     expect(results).toMatchObject({ checked: 2, total: 2 });
+  });
+
+  it("detects client_blocked hints across probed services", () => {
+    expect(hasClientBlocked(null)).toBe(false);
+    const results = createResults(["games"], 1);
+    const verdict = { verdict: "blocked", reason: "blocked_here", excluded: false, confidence: "high" };
+    applyEvent(results, { type: "service", service: "a", category: "games", planes: [{ plane: "web", outcome: "fail", hint: "fast_fail" }], verdict });
+    expect(hasClientBlocked(results)).toBe(false);
+    applyEvent(results, { type: "service", service: "b", category: "games", planes: [{ plane: "web", outcome: "fail", hint: "client_blocked" }], verdict });
+    expect(hasClientBlocked(results)).toBe(true);
   });
 });

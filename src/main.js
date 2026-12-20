@@ -59,11 +59,13 @@ export async function fillSection(section, loader) {
 }
 
 /**
- * Loader of the results section: loads the registry and wires the start
- * controls and the results to the real engine (src/engine/run.js).
+ * Loader of the results section: loads the registry and starts the full check
+ * with the real engine (src/engine/run.js) and public IP lookup
+ * (src/engine/ipinfo.js).
  * ``?demo`` plays back made up results instead (src/ui/fake-engine.js), and
  * ``?fake-speed=0.1`` makes that faster. ``?probe-timeout=ms`` fixes the probe
- * timeout (network simulation tests).
+ * timeout (network simulation tests). ``?categories=games,dev,search`` limits
+ * the run to those categories.
  *
  * Parameters
  * ----------
@@ -76,18 +78,34 @@ export async function fillSection(section, loader) {
  */
 async function loadServices(section) {
   const params = new URLSearchParams(globalThis.location?.search || "");
+  const rawCats = params.get("categories");
+  const parsedCats = rawCats ? rawCats.split(",").map((c) => c.trim()).filter(Boolean) : [];
+  const categories = parsedCats.length ? parsedCats : undefined;
   const { mountApp } = await import("./ui/app.js");
   if (params.has("demo")) {
     const { createFakeEngine } = await import("./ui/fake-engine.js");
     const speed = Number(params.get("fake-speed"));
     const engine = createFakeEngine({ speed: Number.isFinite(speed) && speed > 0 ? speed : 1 });
-    return mountApp(section.ownerDocument, section, { engine, demo: true });
+    const fetchIpInfo = async () => ({
+      ok: true,
+      ip: "203.0.113.42",
+      country: "VN",
+      city: "Ho Chi Minh City",
+      asn: "7552",
+      org: "Example ISP",
+      source: "demo",
+    });
+    return mountApp(section.ownerDocument, section, { engine, demo: true, categories, fetchIpInfo });
   }
-  const [{ loadRegistry }, { createEngine }] = await Promise.all([import("./engine/registry.js"), import("./engine/run.js")]);
+  const [{ loadRegistry }, { createEngine }, { fetchIpInfo }] = await Promise.all([
+    import("./engine/registry.js"),
+    import("./engine/run.js"),
+    import("./engine/ipinfo.js"),
+  ]);
   const registry = await loadRegistry();
   const timeout = Number(params.get("probe-timeout"));
   const engine = createEngine({ registry, timeoutMs: Number.isFinite(timeout) && timeout >= 100 ? timeout : null });
-  return mountApp(section.ownerDocument, section, { engine });
+  return mountApp(section.ownerDocument, section, { engine, categories, fetchIpInfo });
 }
 
 /** Loader of each section, by its ``data-section`` name. */
