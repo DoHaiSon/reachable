@@ -370,8 +370,8 @@ describe("check page", () => {
     const card = $('.cat-card[data-cat="games"]');
     await setLang("vi");
     expect(card.querySelector(".cat-name").textContent).toBe("Game");
-    expect(card.querySelector(".badge").textContent).toBe("Chủ yếu bị chặn");
-    expect($(".summary-line").textContent).toMatch(/^\d+ trên \d+ dịch vụ thông, \d+ bị chặn$/);
+    expect(card.querySelector(".badge").textContent).toBe("Phần lớn bị chặn");
+    expect($(".summary-line").textContent).toMatch(/^\d+ trên \d+ dịch vụ truy cập được, \d+ bị chặn$/);
     expect($(".ip-text").textContent).toBe("Không lấy được thông tin IP");
     expect($('.cat-card[data-cat="games"]')).toBe(card);
     await setLang("en");
