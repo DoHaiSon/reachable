@@ -1,0 +1,310 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="720" height="175" viewBox="0 0 720 175" role="img" aria-labelledby="probe-steps-title">
+  <title id="probe-steps-title">Three probe stages: Baseline and Canary, Parallel Browser Probes, Ad-Blocker and Region Guard</title>
+  <defs>
+    <pattern id="steps-grid" width="22" height="22" patternUnits="userSpaceOnUse">
+      <circle class="vm-grid-dot" cx="11" cy="11" r="1"/>
+    </pattern>
+  </defs>
+  <style>
+    .vm-card { fill: #ffffff; stroke: rgba(60, 60, 67, 0.18); stroke-width: 1.25; }
+    .vm-grid-dot { fill: rgba(60, 60, 67, 0.14); }
+    .vm-panel { fill: #f6f6fa; stroke: rgba(60, 60, 67, 0.18); stroke-width: 1; }
+    .vm-stage { fill: #ffffff; stroke: rgba(60, 60, 67, 0.16); stroke-width: 1; }
+    .vm-num-pill { fill: rgba(0, 96, 208, 0.12); }
+    .vm-num-txt {
+      fill: #0060d0;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 9px;
+      font-weight: 700;
+    }
+    .vm-title {
+      fill: #1c1c1e;
+      font-family: -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      font-size: 10.5px;
+      font-weight: 700;
+    }
+    .vm-rail { fill: none; stroke: rgba(60, 60, 67, 0.32); stroke-width: 1.4; stroke-linecap: round; }
+    .vm-dash {
+      fill: none;
+      stroke: #1a7f37;
+      stroke-width: 1.6;
+      stroke-linecap: round;
+      stroke-dasharray: 4 6;
+      animation: vm-dash-flow 1.3s linear infinite;
+    }
+    .vm-d2 { animation-delay: -0.35s; }
+    .vm-d3 { animation-delay: -0.7s; }
+    .vm-d4 { animation-delay: -1.05s; }
+    .vm-origin-halo { fill: rgba(0, 96, 208, 0.18); animation: vm-fade-pulse 2s ease-in-out infinite; }
+    .vd-core-dot { fill: #0060d0; }
+    .vd-dot-ok { fill: #1a7f37; }
+    .vd-dot-region { fill: #7a3fd1; }
+    .vd-dot-partial { fill: #9a5800; }
+    .vd-dot-blocked { fill: #c4251a; }
+    .vm-host {
+      fill: #1a7f37;
+      transform-box: fill-box;
+      transform-origin: center;
+      animation: vm-node-pulse 1.8s ease-in-out infinite;
+    }
+    .vm-h2 { animation-delay: 0.25s; }
+    .vm-h3 { animation-delay: 0.5s; }
+    .vm-h4 { animation-delay: 0.75s; }
+    .vm-canary-rail { fill: none; stroke: rgba(154, 88, 0, 0.50); stroke-width: 1.4; stroke-dasharray: 3 4; }
+    .vm-decoy-group { animation: vm-decoy-bounce 2.6s ease-in-out infinite; }
+    .vm-shield { fill: #efe4d6; stroke: #9a5800; stroke-width: 1.6; stroke-linejoin: round; }
+    .vm-shield-x { fill: none; stroke: #9a5800; stroke-width: 1.5; stroke-linecap: round; }
+    .vm-mono {
+      fill: #55555c;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 7.8px;
+      font-weight: 600;
+    }
+    .vm-label {
+      fill: #1a7f37;
+      font-family: -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      font-size: 9.5px;
+      font-weight: 700;
+    }
+    .vm-label-sm {
+      fill: #1c1c1e;
+      font-family: -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      font-size: 8.5px;
+      font-weight: 600;
+    }
+    .vm-beam {
+      fill: none;
+      stroke-width: 4;
+      stroke-linecap: round;
+      stroke-dasharray: 18 82;
+      animation: vm-pkt-travel 1.7s linear infinite;
+    }
+    .vm-beam-1 { stroke: #0060d0; animation-duration: 1.5s; }
+    .vm-beam-2 { stroke: #1a7f37; animation-duration: 1.9s; animation-delay: -0.6s; }
+    .vm-beam-3 { stroke: #7a3fd1; animation-duration: 1.65s; animation-delay: -1.1s; }
+    .vm-pill {
+      fill: #ffffff;
+      stroke: rgba(60, 60, 67, 0.32);
+      stroke-width: 1.2;
+      animation: vm-fb-step 3.6s ease-in-out infinite;
+    }
+    .vm-fb-2 { animation-delay: 1.2s; }
+    .vm-fb-3 { animation-delay: 2.4s; }
+    .vm-fb-txt { fill: #1c1c1e; font-size: 7.5px; }
+    .vm-arrow { fill: none; stroke: #55555c; stroke-width: 1.2; stroke-linecap: round; stroke-linejoin: round; }
+    .vm-udp-rail { fill: none; stroke: rgba(0, 96, 208, 0.28); stroke-width: 1.5; }
+    .vm-udp-wave {
+      fill: none;
+      stroke: #0060d0;
+      stroke-width: 2.2;
+      stroke-linecap: round;
+      stroke-dasharray: 22 78;
+      animation: vm-pkt-travel 2.2s linear infinite;
+    }
+    .vm-udp-badge { fill: rgba(0, 96, 208, 0.14); stroke: rgba(0, 96, 208, 0.45); stroke-width: 1; }
+    .vm-udp-txt { fill: #0060d0; font-size: 7.8px; }
+    .vm-ab-path { fill: none; stroke: rgba(154, 88, 0, 0.50); stroke-width: 1.3; stroke-dasharray: 3 3; }
+    .vm-gate { stroke: #9a5800; stroke-width: 2.2; stroke-linecap: round; animation: vm-fade-pulse 2.2s ease-in-out infinite; }
+    .vm-ab-label { fill: #9a5800; font-size: 7.6px; }
+    .vm-ab-pkt {
+      fill: none;
+      stroke: #9a5800;
+      stroke-width: 4.5;
+      stroke-linecap: round;
+      stroke-dasharray: 1 99;
+      animation: vm-pkt-travel 2.4s ease-in-out infinite;
+    }
+    .vm-in-pkt {
+      fill: none;
+      stroke: #0060d0;
+      stroke-width: 4.5;
+      stroke-linecap: round;
+      stroke-dasharray: 1 99;
+      animation: vm-pkt-travel 2.2s linear infinite;
+    }
+    .vm-out-pkt {
+      fill: none;
+      stroke-width: 4.5;
+      stroke-linecap: round;
+      stroke-dasharray: 1.5 98.5;
+      animation: vm-pkt-travel 2s ease-out infinite;
+    }
+    .vm-out-ok { stroke: #1a7f37; animation-delay: 0s; }
+    .vm-out-region { stroke: #7a3fd1; animation-delay: -0.65s; }
+    .vm-out-blocked { stroke: #c4251a; animation-delay: -1.3s; }
+    .vm-prism-glow {
+      fill: rgba(0, 96, 208, 0.14);
+      transform-box: fill-box;
+      transform-origin: center;
+      animation: vm-breathe 2.6s ease-in-out infinite;
+    }
+    .vm-prism { fill: #ffffff; stroke: #0060d0; stroke-width: 1.6; stroke-linejoin: round; }
+
+    @media (prefers-color-scheme: dark) {
+      .vm-card { fill: #1c1c1e; stroke: rgba(235, 235, 245, 0.16); }
+      .vm-grid-dot { fill: rgba(235, 235, 245, 0.13); }
+      .vm-panel { fill: #121214; stroke: rgba(235, 235, 245, 0.14); }
+      .vm-stage { fill: #1c1c1e; stroke: rgba(235, 235, 245, 0.16); }
+      .vm-num-pill { fill: rgba(77, 163, 255, 0.16); }
+      .vm-num-txt { fill: #4da3ff; }
+      .vm-title, .vm-label-sm, .vm-fb-txt { fill: #f2f2f7; }
+      .vm-mono { fill: #a1a1aa; }
+      .vm-rail { stroke: rgba(235, 235, 245, 0.30); }
+      .vm-dash, .vm-beam-2, .vm-out-ok { stroke: #4fd08a; }
+      .vm-origin-halo { fill: rgba(77, 163, 255, 0.20); }
+      .vd-core-dot { fill: #4da3ff; }
+      .vd-dot-ok, .vm-host, .vm-label { fill: #4fd08a; }
+      .vd-dot-region { fill: #b9a0ff; }
+      .vd-dot-partial, .vm-ab-label { fill: #ffa057; }
+      .vd-dot-blocked { fill: #ff7a6e; }
+      .vm-canary-rail, .vm-ab-path { stroke: rgba(255, 160, 87, 0.52); }
+      .vm-shield { fill: #403127; stroke: #ffa057; }
+      .vm-shield-x, .vm-gate, .vm-ab-pkt { stroke: #ffa057; }
+      .vm-beam-1, .vm-udp-wave, .vm-in-pkt, .vm-prism { stroke: #4da3ff; }
+      .vm-beam-3, .vm-out-region { stroke: #b9a0ff; }
+      .vm-out-blocked { stroke: #ff7a6e; }
+      .vm-pill { fill: #1c1c1e; stroke: rgba(235, 235, 245, 0.30); animation-name: vm-fb-step-dark; }
+      .vm-arrow { stroke: #a1a1aa; }
+      .vm-udp-rail { stroke: rgba(77, 163, 255, 0.30); }
+      .vm-udp-badge { fill: rgba(77, 163, 255, 0.16); stroke: rgba(77, 163, 255, 0.45); }
+      .vm-udp-txt { fill: #4da3ff; }
+      .vm-prism-glow { fill: rgba(77, 163, 255, 0.16); }
+      .vm-prism { fill: #1c1c1e; }
+    }
+
+    @keyframes vm-dash-flow {
+      from { stroke-dashoffset: 24; }
+      to { stroke-dashoffset: 0; }
+    }
+    @keyframes vm-pkt-travel {
+      from { stroke-dashoffset: 100; }
+      to { stroke-dashoffset: 0; }
+    }
+    @keyframes vm-fade-pulse {
+      0%, 100% { opacity: 0.35; }
+      50% { opacity: 1; }
+    }
+    @keyframes vm-breathe {
+      0%, 100% { transform: scale(0.95); opacity: 0.7; }
+      50% { transform: scale(1.06); opacity: 1; }
+    }
+    @keyframes vm-node-pulse {
+      0%, 100% { transform: scale(0.86); opacity: 0.75; }
+      50% { transform: scale(1.18); opacity: 1; }
+    }
+    @keyframes vm-decoy-bounce {
+      0% { transform: translateX(0); opacity: 0; }
+      15% { opacity: 1; }
+      50% { transform: translateX(85px); opacity: 1; }
+      72% { transform: translateX(58px); opacity: 0.7; }
+      92%, 100% { transform: translateX(48px); opacity: 0; }
+    }
+    @keyframes vm-fb-step {
+      0%, 4% { stroke: rgba(60, 60, 67, 0.32); fill: #ffffff; }
+      10%, 28% { stroke: #0060d0; fill: #e0ecf9; }
+      34%, 100% { stroke: rgba(60, 60, 67, 0.32); fill: #ffffff; }
+    }
+    @keyframes vm-fb-step-dark {
+      0%, 4% { stroke: rgba(235, 235, 245, 0.30); fill: #1c1c1e; }
+      10%, 28% { stroke: #4da3ff; fill: #222c39; }
+      34%, 100% { stroke: rgba(235, 235, 245, 0.30); fill: #1c1c1e; }
+    }
+  </style>
+
+  <rect class="vm-card" x="1" y="1" width="718" height="173" rx="20"/>
+  <rect x="1" y="1" width="718" height="173" rx="20" fill="url(#steps-grid)"/>
+
+  <!-- Panel 1: 01 Baseline & Canary -->
+  <g transform="translate(16 14)">
+    <rect class="vm-panel" x="0" y="0" width="220" height="147" rx="14"/>
+    <rect class="vm-num-pill" x="8" y="9" width="24" height="18" rx="9"/>
+    <text class="vm-num-txt" x="20" y="21" text-anchor="middle">01</text>
+    <text class="vm-title" x="38" y="21.5">Baseline &amp; Canary</text>
+    <rect class="vm-stage" x="8" y="36" width="204" height="101" rx="10"/>
+    <g transform="translate(8 42) scale(0.927)">
+      <path class="vm-rail" d="M26 42 C68 42 102 15 166 15"/>
+      <path class="vm-rail" d="M26 42 C72 42 102 29 166 29"/>
+      <path class="vm-rail" d="M26 42 L166 43"/>
+      <path class="vm-rail" d="M26 42 C72 42 102 57 166 57"/>
+      <path class="vm-dash" d="M26 42 C68 42 102 15 166 15"/>
+      <path class="vm-dash vm-d2" d="M26 42 C72 42 102 29 166 29"/>
+      <path class="vm-dash vm-d3" d="M26 42 L166 43"/>
+      <path class="vm-dash vm-d4" d="M26 42 C72 42 102 57 166 57"/>
+      <circle class="vm-origin-halo" cx="26" cy="42" r="10"/>
+      <circle class="vd-core-dot" cx="26" cy="42" r="5"/>
+      <g transform="translate(174 15)"><circle class="vm-host" cx="0" cy="0" r="5"/></g>
+      <g transform="translate(174 29)"><circle class="vm-host vm-h2" cx="0" cy="0" r="5"/></g>
+      <g transform="translate(174 43)"><circle class="vm-host vm-h3" cx="0" cy="0" r="5"/></g>
+      <g transform="translate(174 57)"><circle class="vm-host vm-h4" cx="0" cy="0" r="5"/></g>
+      <path class="vm-canary-rail" d="M26 42 C46 42 50 78 80 78 L128 78"/>
+      <text class="vm-mono" x="86" y="69" text-anchor="middle">.invalid</text>
+      <g class="vm-decoy-group"><circle class="vd-dot-partial" cx="38" cy="78" r="4"/></g>
+      <path class="vm-shield" d="M142 66 l11 4 v7.5 c0 6.5-4.8 10.5-11 12.5-6.2-2-11-6-11-12.5V70z"/>
+      <path class="vm-shield-x" d="M138.5 74.5 l7 7 m0 -7 l-7 7"/>
+      <text class="vm-label" x="195" y="39" text-anchor="middle">4x</text>
+    </g>
+  </g>
+
+  <!-- Panel 2: 02 Parallel Browser Probes -->
+  <g transform="translate(250 14)">
+    <rect class="vm-panel" x="0" y="0" width="220" height="147" rx="14"/>
+    <rect class="vm-num-pill" x="8" y="9" width="24" height="18" rx="9"/>
+    <text class="vm-num-txt" x="20" y="21" text-anchor="middle">02</text>
+    <text class="vm-title" x="38" y="21.5">Parallel Browser Probes</text>
+    <rect class="vm-stage" x="8" y="36" width="204" height="101" rx="10"/>
+    <g transform="translate(8 42) scale(0.927)">
+      <line class="vm-rail" x1="16" y1="15" x2="204" y2="15"/>
+      <line class="vm-rail" x1="16" y1="27" x2="204" y2="27"/>
+      <line class="vm-rail" x1="16" y1="39" x2="204" y2="39"/>
+      <path class="vm-beam vm-beam-1" pathLength="100" d="M16 15 L204 15"/>
+      <path class="vm-beam vm-beam-2" pathLength="100" d="M16 27 L204 27"/>
+      <path class="vm-beam vm-beam-3" pathLength="100" d="M16 39 L204 39"/>
+      <rect class="vm-pill" x="14" y="49" width="66" height="19" rx="9.5"/>
+      <text class="vm-mono vm-fb-txt" x="47" y="61.5" text-anchor="middle">/favicon.ico</text>
+      <path class="vm-arrow" d="M82 58.5 h8 m-2.5 -2.5 l2.5 2.5 -2.5 2.5"/>
+      <rect class="vm-pill vm-fb-2" x="92" y="49" width="64" height="19" rx="9.5"/>
+      <text class="vm-mono vm-fb-txt" x="124" y="61.5" text-anchor="middle">/robots.txt</text>
+      <path class="vm-arrow" d="M158 58.5 h8 m-2.5 -2.5 l2.5 2.5 -2.5 2.5"/>
+      <rect class="vm-pill vm-fb-3" x="168" y="49" width="38" height="19" rx="9.5"/>
+      <text class="vm-mono vm-fb-txt" x="187" y="61.5" text-anchor="middle">/</text>
+      <path class="vm-udp-rail" d="M20 82 Q 56 71 92 82 T 164 82"/>
+      <path class="vm-udp-wave" pathLength="100" d="M20 82 Q 56 71 92 82 T 164 82"/>
+      <rect class="vm-udp-badge" x="174" y="73" width="32" height="17" rx="8.5"/>
+      <text class="vm-mono vm-udp-txt" x="190" y="84.5" text-anchor="middle">UDP</text>
+    </g>
+  </g>
+
+  <!-- Panel 3: 03 Ad-Blocker & Region Guard -->
+  <g transform="translate(484 14)">
+    <rect class="vm-panel" x="0" y="0" width="220" height="147" rx="14"/>
+    <rect class="vm-num-pill" x="8" y="9" width="24" height="18" rx="9"/>
+    <text class="vm-num-txt" x="20" y="21" text-anchor="middle">03</text>
+    <text class="vm-title" x="38" y="21.5">Ad-Blocker &amp; Region Guard</text>
+    <rect class="vm-stage" x="8" y="36" width="204" height="101" rx="10"/>
+    <g transform="translate(8 42) scale(0.927)">
+      <path class="vm-rail" d="M14 48 L78 48"/>
+      <path class="vm-ab-path" d="M48 44 C42 26 30 22 18 22"/>
+      <line class="vm-gate" x1="48" y1="38" x2="48" y2="58"/>
+      <text class="vm-mono vm-ab-label" x="16" y="14">AdBlock</text>
+      <path class="vm-ab-pkt" pathLength="100" d="M14 48 L48 48 C42 26 30 22 18 22"/>
+      <path class="vm-in-pkt" pathLength="100" d="M14 48 L78 48"/>
+      <path class="vm-rail" d="M114 48 C126 48 130 22 146 22"/>
+      <path class="vm-rail" d="M114 48 L146 48"/>
+      <path class="vm-rail" d="M114 48 C126 48 130 74 146 74"/>
+      <path class="vm-out-pkt vm-out-ok" pathLength="100" d="M114 48 C126 48 130 22 146 22"/>
+      <path class="vm-out-pkt vm-out-region" pathLength="100" d="M114 48 L146 48"/>
+      <path class="vm-out-pkt vm-out-blocked" pathLength="100" d="M114 48 C126 48 130 74 146 74"/>
+      <g transform="translate(96 48)">
+        <polygon class="vm-prism-glow" points="0,-22 22,0 0,22 -22,0"/>
+        <polygon class="vm-prism" points="0,-18 18,0 0,18 -18,0"/>
+        <circle class="vd-core-dot" cx="0" cy="0" r="3.5"/>
+      </g>
+      <circle class="vd-dot-ok" cx="152" cy="22" r="3.8"/>
+      <text class="vm-label-sm" x="161" y="25">OK</text>
+      <circle class="vd-dot-region" cx="152" cy="48" r="3.8"/>
+      <text class="vm-label-sm" x="161" y="51">Region</text>
+      <circle class="vd-dot-blocked" cx="152" cy="74" r="3.8"/>
+      <text class="vm-label-sm" x="161" y="77">Blocked</text>
+    </g>
+  </g>
+</svg>
