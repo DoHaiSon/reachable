@@ -62,9 +62,11 @@ def test_minimal_source_builds_in_contract_shape():
     assert [c["order"] for c in reg["categories"]] == list(range(1, 19))
     service = reg["services"][0]
     assert set(service) == {"id", "name", "category", "owner", "popularity_rank", "homepage",
-                            "geo_restricted", "icon"}
+                            "geo_restricted", "blocked_regions", "needs_udp", "icon"}
     assert service["owner"] == service["id"]
     assert service["geo_restricted"] is None
+    assert service["blocked_regions"] == []
+    assert service["needs_udp"] is False
     assert service["icon"] == {"source": "monogram"}
     host = reg["hosts"][0]
     assert host == {"host": "www.social.example", "service": "s-social", "plane": "web",
@@ -172,6 +174,37 @@ def test_geo_restricted_must_be_a_country_code():
     assert "geo_restricted" in problems_of(src)
 
 
+def test_blocked_regions_validation():
+    src = minimal_source()
+    src["services"][0]["blocked_regions"] = ["CN", "HK"]
+    reg = br.build(src, NOW)
+    assert reg["services"][0]["blocked_regions"] == ["CN", "HK"]
+
+    src["services"][0]["blocked_regions"] = []
+    assert br.build(src, NOW)["services"][0]["blocked_regions"] == []
+
+    src["services"][0]["blocked_regions"] = "CN"
+    assert "blocked_regions must be a list" in problems_of(src)
+
+    src["services"][0]["blocked_regions"] = ["cn"]
+    assert "2-letter uppercase country code" in problems_of(src)
+
+    src["services"][0]["blocked_regions"] = ["CN", "CN"]
+    assert "contains duplicate 'CN'" in problems_of(src)
+
+
+def test_needs_udp_validation():
+    src = minimal_source()
+    src["services"][0]["needs_udp"] = True
+    assert br.build(src, NOW)["services"][0]["needs_udp"] is True
+
+    src["services"][0]["needs_udp"] = "yes"
+    assert "needs_udp must be true or false" in problems_of(src)
+
+    src["services"][0]["needs_udp"] = None
+    assert "needs_udp must be true or false" in problems_of(src)
+
+
 def test_capability_hosts_must_belong_to_its_service():
     src = minimal_source()
     src["capabilities"][0]["steps"][0]["hosts"] = ["www.social.example"]
@@ -270,7 +303,11 @@ def test_repository_registry_is_valid_and_up_to_date():
     with open(br.SOURCE, encoding="utf-8") as handle:
         source = yaml.safe_load(handle)
     reg = br.build(source, NOW, icons_dir=br.ICONS_DIR)
-    assert len(reg["services"]) == 181
+    assert len(reg["services"]) == 187
+    by_id = {s["id"]: s for s in reg["services"]}
+    assert "douyin" in by_id
+    assert "HK" in by_id["openai"]["blocked_regions"]
+    assert by_id["screenconnect"]["needs_udp"] is True
     vn = [s for s in reg["services"] if s["category"] == "vn_public"]
     assert vn[0]["id"] == "vneid" and vn[0]["geo_restricted"] == "VN"
     login = next(c for c in reg["capabilities"] if c["id"] == "vneid_login")

@@ -41,7 +41,8 @@ STEP_TYPES = PROBE_STEP_TYPES + ("manual_unknown",)
 NEEDS = ("all", "any")
 FORMULA_WORDS = ("AND", "OR")
 
-SERVICE_KEYS = {"id", "name", "category", "owner", "popularity_rank", "homepage", "geo_restricted", "hosts"}
+SERVICE_KEYS = {"id", "name", "category", "owner", "popularity_rank", "homepage", "geo_restricted",
+                "blocked_regions", "needs_udp", "hosts"}
 HOST_KEYS = {"host", "plane", "role", "sample_ok", "path", "note"}
 CAPABILITY_KEYS = {"id", "service", "steps", "formula"}
 STEP_KEYS = {"id", "type", "hosts", "need", "context", "plane", "unverified"}
@@ -376,6 +377,24 @@ def build(source, generated_at, icons_dir=None):
         geo = service.get("geo_restricted")
         if geo is not None and (not isinstance(geo, str) or not COUNTRY_RE.match(geo)):
             problems.append(f"{where}: geo_restricted must be a country code such as VN, or left out")
+        raw_blocked = service.get("blocked_regions")
+        blocked_regions = []
+        if raw_blocked is not None:
+            if not isinstance(raw_blocked, list):
+                problems.append(f"{where}: blocked_regions must be a list of 2-letter country codes")
+            else:
+                seen_regions = set()
+                for code in raw_blocked:
+                    if not isinstance(code, str) or not COUNTRY_RE.match(code):
+                        problems.append(f"{where}: blocked_regions entry '{code}' must be a 2-letter uppercase country code")
+                    elif code in seen_regions:
+                        problems.append(f"{where}: blocked_regions contains duplicate '{code}'")
+                    else:
+                        seen_regions.add(code)
+                        blocked_regions.append(code)
+        needs_udp = service.get("needs_udp", False)
+        if not isinstance(needs_udp, bool):
+            problems.append(f"{where}: needs_udp must be true or false")
         services[sid] = {
             "id": sid,
             "name": name,
@@ -384,6 +403,8 @@ def build(source, generated_at, icons_dir=None):
             "popularity_rank": service.get("popularity_rank"),
             "homepage": service.get("homepage"),
             "geo_restricted": geo,
+            "blocked_regions": blocked_regions,
+            "needs_udp": needs_udp,
             "icon": _resolve_icon(sid, icons_dir),
         }
         host_rows.extend(_build_hosts(service, problems, seen_hosts))

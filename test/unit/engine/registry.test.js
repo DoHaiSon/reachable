@@ -60,7 +60,7 @@ describe("registryProblems", () => {
 
   it("accepts the committed registry", () => {
     expect(registryProblems(REAL)).toEqual([]);
-    expect(REAL.services).toHaveLength(181);
+    expect(REAL.services).toHaveLength(187);
     expect(REAL.categories).toHaveLength(18);
   });
 
