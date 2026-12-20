@@ -95,6 +95,22 @@ describe("registryProblems", () => {
       expect(text).toContain(part);
     }
   });
+
+  it("allows same-service multi-plane hosts and validates port, subprotocol and protocol", () => {
+    const data = sample();
+    data.hosts.push(
+      { host: "a.example", service: "a", plane: "realtime", role: "primary", sample_ok: true, path: "/ws", port: 8443, subprotocol: "binary" },
+      { host: "stun.a.example", service: "a", plane: "realtime", role: "primary", sample_ok: true, path: null, protocol: "stun", port: 3478 },
+    );
+    expect(registryProblems(data)).toEqual([]);
+
+    data.hosts.push({ host: "a.example", service: "b", plane: "api", role: "api", sample_ok: true, path: null });
+    data.hosts.push({ host: "bad.example", service: "a", plane: "realtime", role: "primary", sample_ok: true, port: 0, subprotocol: "", protocol: "udp" });
+    const text = registryProblems(data).join("\n");
+    for (const part of ["host a.example: listed twice", "bad port 0", "bad subprotocol", "bad protocol udp"]) {
+      expect(text).toContain(part);
+    }
+  });
 });
 
 describe("loadRegistry", () => {

@@ -31,7 +31,8 @@ const MAX_TIMEOUT_RETRIES = 6;
 /**
  * Probe targets of a list of registry host rows.
  *
- * Realtime hosts are probed as WebSocket (wss), every other plane as https.
+ * Uses row.protocol when set, else probes realtime hosts as WebSocket (wss)
+ * and every other plane as https.
  *
  * Parameters
  * ----------
@@ -40,14 +41,16 @@ const MAX_TIMEOUT_RETRIES = 6;
  *
  * Returns
  * -------
- * ProbeTarget list {host, plane, type, path}.
+ * ProbeTarget list {host, plane, type, path, port, subprotocol}.
  */
 export function targetsOf(rows) {
   return rows.map((row) => ({
     host: row.host,
     plane: row.plane,
-    type: row.plane === "realtime" ? "ws" : "https",
+    type: row.protocol || (row.plane === "realtime" ? "ws" : "https"),
     ...(row.path ? { path: row.path } : {}),
+    ...(Number.isInteger(row.port) ? { port: row.port } : {}),
+    ...(row.subprotocol ? { subprotocol: row.subprotocol } : {}),
   }));
 }
 
@@ -235,12 +238,23 @@ export function createEngine({ registry, ctx = {}, controls = DEFAULT_CONTROLS, 
        * A promise of the Verdict with a planes field.
        */
       const probeService = async (service, targets, timeout, r0 = null) => {
-        const results = await Promise.all(targets.map((target) => probeHost(target, {
-          ...probeCtx,
-          timeoutMs: timeout,
-          r0,
-          retryTimeout: timeoutCount < MAX_TIMEOUT_RETRIES,
-        })));
+        const rawResults = await Promise.all(targets.map(async (target) => {
+          if (target.type === "stun") {
+            const res = await probeUdp({
+              ...probeCtx,
+              timeoutMs: Math.min(timeout, 3500),
+              stunServers: [`stun:${target.host}:${target.port || 3478}`],
+            });
+            return res ? { ...res, host: target.host, plane: target.plane } : null;
+          }
+          return probeHost(target, {
+            ...probeCtx,
+            timeoutMs: timeout,
+            r0,
+            retryTimeout: timeoutCount < MAX_TIMEOUT_RETRIES,
+          });
+        }));
+        const results = rawResults.filter(Boolean);
         if (results.some((result) => result.outcome === "timeout")) timeoutCount += 1;
         const planesMap = {};
         for (const result of results) (planesMap[result.plane] ||= []).push(result);

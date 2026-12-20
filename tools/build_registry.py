@@ -34,6 +34,7 @@ CATEGORY_IDS = [
     "office", "storage", "dev", "academic", "music", "meetings", "remote", "vn_public",
 ]
 PLANES = ("web", "auth", "api", "data", "realtime")
+PROTOCOLS = ("https", "ws", "stun")
 ROLES = ("primary", "cdn", "api")
 DEFAULT_ROLE = {"web": "primary", "auth": "primary", "realtime": "primary", "api": "api", "data": "cdn"}
 PROBE_STEP_TYPES = ("https", "ws")
@@ -43,7 +44,7 @@ FORMULA_WORDS = ("AND", "OR")
 
 SERVICE_KEYS = {"id", "name", "category", "owner", "popularity_rank", "homepage", "geo_restricted",
                 "blocked_regions", "needs_udp", "needs_alt_ports", "hosts"}
-HOST_KEYS = {"host", "plane", "role", "sample_ok", "path", "note"}
+HOST_KEYS = {"host", "plane", "role", "sample_ok", "path", "note", "port", "subprotocol", "protocol"}
 CAPABILITY_KEYS = {"id", "service", "steps", "formula"}
 STEP_KEYS = {"id", "type", "hosts", "need", "context", "plane", "unverified"}
 
@@ -116,7 +117,7 @@ def _build_hosts(service, problems, seen_hosts):
     problems
         List the messages are added to.
     seen_hosts
-        Mapping of host name to the service that listed it first, updated here.
+        Mapping of host name to (service_id, seen_combos), updated here.
 
     Returns
     -------
@@ -138,10 +139,9 @@ def _build_hosts(service, problems, seen_hosts):
         if not isinstance(name, str) or not HOST_RE.match(name):
             problems.append(f"{where}: not a valid lower-case host name")
             continue
-        if name in seen_hosts:
-            problems.append(f"{where}: host already listed by service {seen_hosts[name]}")
+        if name in seen_hosts and seen_hosts[name][0] != sid:
+            problems.append(f"{where}: host already listed by service {seen_hosts[name][0]}")
             continue
-        seen_hosts[name] = sid
         plane = entry.get("plane")
         if plane not in PLANES:
             problems.append(f"{where}: plane must be one of {', '.join(PLANES)}")
@@ -155,8 +155,33 @@ def _build_hosts(service, problems, seen_hosts):
         path = entry.get("path")
         if path is not None and (not isinstance(path, str) or not path.startswith("/")):
             problems.append(f"{where}: path must start with /")
-        rows.append({"host": name, "service": sid, "plane": plane, "role": role,
-                     "sample_ok": sample_ok, "path": path})
+        port = entry.get("port")
+        if port is not None and (not isinstance(port, int) or isinstance(port, bool) or not 1 <= port <= 65535):
+            problems.append(f"{where}: port must be an integer between 1 and 65535")
+        subprotocol = entry.get("subprotocol")
+        if subprotocol is not None and (not isinstance(subprotocol, str) or not subprotocol.strip()):
+            problems.append(f"{where}: subprotocol must be a non-empty string")
+        protocol = entry.get("protocol")
+        if protocol is not None and protocol not in PROTOCOLS:
+            problems.append(f"{where}: protocol must be one of {', '.join(PROTOCOLS)}")
+        eff_protocol = protocol if protocol in PROTOCOLS else ("ws" if plane == "realtime" else "https")
+        combo = (plane, eff_protocol, port if isinstance(port, int) and not isinstance(port, bool) else None)
+        if name in seen_hosts:
+            if combo in seen_hosts[name][1]:
+                problems.append(f"{where}: duplicate host entry for ({plane}, {eff_protocol}, {combo[2]})")
+                continue
+            seen_hosts[name][1].add(combo)
+        else:
+            seen_hosts[name] = (sid, {combo})
+        row = {"host": name, "service": sid, "plane": plane, "role": role,
+               "sample_ok": sample_ok, "path": path}
+        if port is not None:
+            row["port"] = port
+        if subprotocol is not None:
+            row["subprotocol"] = subprotocol
+        if protocol is not None:
+            row["protocol"] = protocol
+        rows.append(row)
     return rows
 
 

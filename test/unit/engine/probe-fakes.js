@@ -75,9 +75,11 @@ export function fakeWebSocket(plan) {
   return class FakeSocket {
     static sockets = [];
 
-    constructor(url) {
+    constructor(url, subprotocol) {
       if (plan.throws) throw new SyntaxError("bad url");
       this.url = url;
+      this.subprotocol = subprotocol;
+      this.argCount = arguments.length;
       this.closed = false;
       FakeSocket.sockets.push(this);
       if (Number.isFinite(plan.delay)) {

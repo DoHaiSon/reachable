@@ -41,10 +41,28 @@ const AUDIT_HTML = `<!doctype html>
 <meta charset="utf-8">
 <title>Reachable host audit</title>
 <script type="module">
-  import { probeHost } from "/__check/src/engine/probe.js";
+  import { probeHost, probeUdp } from "/__check/src/engine/probe.js";
   import { targetsOf } from "/__check/src/engine/run.js";
-  window.__probeTarget = (row, timeoutMs) => {
+  window.__probeTarget = async (row, timeoutMs) => {
     const [target] = targetsOf([row]);
+    if (target.type === "stun") {
+      const res = await probeUdp({
+        timeoutMs: Math.min(timeoutMs, 3500),
+        stunServers: [\`stun:\${target.host}:\${target.port || 3478}\`],
+      });
+      if (!res) {
+        return {
+          host: target.host,
+          plane: target.plane,
+          type: "stun",
+          outcome: "unknown",
+          hint: "no_webrtc",
+          attempt: 0,
+          t_ms: 0,
+        };
+      }
+      return { ...res, host: target.host, plane: target.plane };
+    }
     return probeHost(target, { timeoutMs });
   };
   window.__ready = true;
@@ -165,6 +183,23 @@ function isGithubHost(serviceId, host) {
 }
 
 /**
+ * Build a key matching requestfailed events to a specific probe row.
+ *
+ * Parameters
+ * ----------
+ * row
+ *     Registry host row.
+ *
+ * Returns
+ * -------
+ * Key containing scheme, hostname and optional port.
+ */
+function failureKeyForRow(row) {
+  const scheme = (row.protocol || (row.plane === "realtime" ? "ws" : "https")) === "ws" ? "ws" : "https";
+  return `${scheme}://${row.host}${Number.isInteger(row.port) ? `:${row.port}` : ""}`;
+}
+
+/**
  * Run probeHost on a list of host rows with bounded concurrency.
  *
  * Parameters
@@ -188,18 +223,21 @@ async function runAudit(page, items, failedByHost) {
     while (nextIndex < items.length) {
       const idx = nextIndex++;
       const { service, row } = items[idx];
-      const beforeLen = (failedByHost.get(row.host) || []).length;
+      const failKey = failureKeyForRow(row);
+      const beforeLen = (failedByHost.get(failKey) || []).length;
       const probe = await page.evaluate(
         ([targetRow, timeoutMs]) => window.__probeTarget(targetRow, timeoutMs),
         [row, PROBE_TIMEOUT_MS],
       );
-      const errors = (failedByHost.get(row.host) || []).slice(beforeLen);
+      const errors = (failedByHost.get(failKey) || []).slice(beforeLen);
       results[idx] = {
         serviceId: service.id,
         geoRestricted: Boolean(service.geo_restricted),
         host: row.host,
         plane: row.plane,
         type: probe.type,
+        port: row.port || null,
+        subprotocol: row.subprotocol || null,
         outcome: probe.outcome,
         hint: probe.hint,
         attempt: probe.attempt,
@@ -247,9 +285,11 @@ async function main() {
       const errorText = req.failure()?.errorText;
       if (!errorText) return;
       try {
-        const host = new URL(req.url()).hostname;
-        if (!failedByHost.has(host)) failedByHost.set(host, []);
-        failedByHost.get(host).push(errorText);
+        const u = new URL(req.url());
+        const scheme = u.protocol === "wss:" ? "ws" : "https";
+        const key = `${scheme}://${u.hostname}${u.port ? `:${u.port}` : ""}`;
+        if (!failedByHost.has(key)) failedByHost.set(key, []);
+        failedByHost.get(key).push(errorText);
       } catch {
         // Ignore non-URL failures.
       }
@@ -267,7 +307,9 @@ async function main() {
     for (const r of results) {
       if (r.outcome === "ok") continue;
       const errSummary = r.errors.length ? r.errors.join(", ") : "no requestfailed error";
-      const line = `${r.serviceId} ${r.host} [${r.plane}/${r.type}] outcome=${r.outcome} hint=${r.hint} attempt=${r.attempt} t=${r.t_ms}ms (${errSummary})`;
+      const portSuffix = r.port ? `:${r.port}` : "";
+      const subSuffix = r.subprotocol ? `(${r.subprotocol})` : "";
+      const line = `${r.serviceId} ${r.host} [${r.plane}/${r.type}${portSuffix}${subSuffix}] outcome=${r.outcome} hint=${r.hint} attempt=${r.attempt} t=${r.t_ms}ms (${errSummary})`;
       const hasHardError = r.errors.some((err) => HARD_ERROR_RE.test(err));
       const hasCertWarn = isGithubHost(r.serviceId, r.host) && r.errors.some((err) => CERT_ERROR_RE.test(err));
       if (hasCertWarn) {

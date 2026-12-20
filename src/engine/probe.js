@@ -89,13 +89,13 @@ export function abortError() {
  * Parameters
  * ----------
  * target
- *     ProbeTarget with host, type ("https" or "ws") and an optional path.
+ *     ProbeTarget with host, type ("https" or "ws"), optional path and optional port.
  * random
  *     Random number source for the cache-busting parameter when bust is true.
  * options
  *     Optional {path, bust}. path overrides target.path. bust defaults to
- *     true for ws and false for https (https relies on cache: "no-store" so
- *     random query strings do not trigger WAF challenges).
+ *     true for ws without an explicit target.path and false otherwise (https
+ *     relies on cache: "no-store" and explicit WebSocket paths reject extra queries).
  *
  * Returns
  * -------
@@ -106,8 +106,9 @@ export function probeUrl(target, random = Math.random, { path, bust } = {}) {
   const scheme = target.type === "ws" ? "wss" : "https";
   let chosen = path ?? target.path ?? (target.type === "ws" ? "/" : DEFAULT_PATH);
   if (!chosen.startsWith("/")) chosen = "/" + chosen;
-  const url = new URL(`${scheme}://${target.host}${chosen}`);
-  const shouldBust = bust ?? (target.type === "ws");
+  const authority = Number.isInteger(target.port) ? `${target.host}:${target.port}` : target.host;
+  const url = new URL(`${scheme}://${authority}${chosen}`);
+  const shouldBust = bust ?? (target.type === "ws" && !target.path);
   if (shouldBust) {
     url.searchParams.set("r", random().toString(36).slice(2, 10) || "0");
   }
@@ -333,6 +334,8 @@ function httpsAttempt(url, env, { method = "GET", mode = "no-cors" } = {}) {
  *     The wss address, already cache-busted.
  * env
  *     Full probe context.
+ * subprotocol
+ *     Optional WebSocket subprotocol string.
  *
  * Returns
  * -------
@@ -340,11 +343,13 @@ function httpsAttempt(url, env, { method = "GET", mode = "no-cors" } = {}) {
  * on open and "fail" on error or close before open. The socket is closed in
  * every case.
  */
-function wsAttempt(url, env) {
+function wsAttempt(url, env, subprotocol) {
   return (signal) => new Promise((resolve) => {
     let socket;
     try {
-      socket = new env.WebSocketImpl(url);
+      socket = subprotocol
+        ? new env.WebSocketImpl(url, subprotocol)
+        : new env.WebSocketImpl(url);
     } catch {
       resolve("fail");
       return;
@@ -366,7 +371,7 @@ function wsAttempt(url, env) {
  * Parameters
  * ----------
  * target
- *     ProbeTarget {host, plane, type, path}.
+ *     ProbeTarget {host, plane, type, path, port, subprotocol}.
  * ctx
  *     Probe context (see engineContext) plus timeoutMs, or r0 to derive it
  *     with timeoutFor, retry (default true), and retryTimeout (default false).
@@ -386,7 +391,6 @@ export async function probeHost(target, ctx = {}) {
   }
   const env = engineContext(ctx);
   const timeoutMs = Number.isFinite(ctx.timeoutMs) ? ctx.timeoutMs : timeoutFor(ctx.r0);
-  const makeAttempt = target.type === "ws" ? wsAttempt : httpsAttempt;
   const startedAt = env.clock();
   const basePath = target.path || (target.type === "ws" ? "/" : DEFAULT_PATH);
   const allowRetry = ctx.retry !== false;
@@ -408,7 +412,10 @@ export async function probeHost(target, ctx = {}) {
     const snapshot = target.type === "https"
       ? readResourceSnapshot(url, env)
       : { checkPerf: false, beforeCount: null, totalBefore: null };
-    result = await timedAttempt(makeAttempt(url, env, strategy), timeoutMs, env);
+    const attemptStart = target.type === "ws"
+      ? wsAttempt(url, env, target.subprotocol)
+      : httpsAttempt(url, env, strategy);
+    result = await timedAttempt(attemptStart, timeoutMs, env);
     attempt = i + 1;
     if (result.outcome === "fail" && snapshot.checkPerf) {
       result.client_blocked = isClientBlocked(
