@@ -173,16 +173,16 @@ function summarySketch(x, y) {
   return `<g transform="translate(${x} ${y})">
     <rect width="196" height="132" rx="18" fill="#ffffff" stroke="#d1d1d6" stroke-width="2"/>
     <text x="20" y="38" font-family="Inter" font-weight="500" font-size="16" fill="#5f6368">SERVICES</text>
-    <text x="20" y="88" font-family="Inter" font-weight="700" font-size="48" fill="#0060d0">187</text>
+    <text x="20" y="88" font-family="Inter" font-weight="700" font-size="48" fill="#161b24">187</text>
     <text x="20" y="114" font-family="Inter" font-weight="500" font-size="16" fill="#55555c">18 categories</text>
   </g>
   <g transform="translate(${x} ${y + 152})">
-    <rect width="98" height="38" rx="19" fill="#eaf6ee" stroke="#1a7f37" stroke-width="2"/>
-    <text x="49" y="25" text-anchor="middle" font-family="Inter" font-weight="700" font-size="16" fill="#1a7f37">HTTPS</text>
+    <rect width="98" height="38" rx="19" fill="#ecfdf5" stroke="#059669" stroke-width="2"/>
+    <text x="49" y="25" text-anchor="middle" font-family="Inter" font-weight="700" font-size="16" fill="#059669">HTTPS</text>
   </g>
   <g transform="translate(${x + 110} ${y + 152})">
-    <rect width="86" height="38" rx="19" fill="#eef4ff" stroke="#0060d0" stroke-width="2"/>
-    <text x="43" y="25" text-anchor="middle" font-family="Inter" font-weight="700" font-size="16" fill="#0060d0">UDP</text>
+    <rect width="86" height="38" rx="19" fill="#f1f5f9" stroke="#161b24" stroke-width="2"/>
+    <text x="43" y="25" text-anchor="middle" font-family="Inter" font-weight="700" font-size="16" fill="#161b24">UDP</text>
   </g>`;
 }
 
@@ -219,7 +219,7 @@ export function previewSvg(page, siteLabel) {
   <rect width="${OG_WIDTH}" height="${OG_HEIGHT}" fill="#f2f2f7"/>
   <rect x="40" y="40" width="1120" height="550" rx="44" fill="#ffffff" fill-opacity="0.82" stroke="#d1d1d6" stroke-width="2"/>
   <g transform="translate(560 78) scale(2.5)">${logoSvg()}</g>
-  <text x="600" y="206" text-anchor="middle" font-family="Inter" font-weight="700" font-size="34" fill="#0060d0">${esc(SITE_NAME)}</text>
+  <text x="600" y="206" text-anchor="middle" font-family="Inter" font-weight="700" font-size="34" fill="#059669">${esc(SITE_NAME)}</text>
   ${renderLines(head, 600, headY, headStep, `font-family="Inter" font-weight="700" font-size="${headSize}" fill="#1c1c1e"`)}
   ${renderLines(sub, 600, subY, 36, 'font-family="Inter" font-weight="500" font-size="25" fill="#55555c"')}
   <text x="600" y="548" text-anchor="middle" font-family="Inter" font-weight="500" font-size="22" fill="#5f6368">${esc(siteLabel)}</text>
@@ -282,6 +282,7 @@ export function headTags(file = "index.html", base = SITE) {
   };
   return [
     `<link rel="canonical" href="${url}">`,
+    `<link rel="alternate" type="text/plain" href="${root}llms.txt" title="LLMs.txt">`,
     `<meta name="robots" content="index, follow">`,
     `<meta name="author" content="${esc(AUTHOR_NAME)}">`,
     `<meta property="og:type" content="website">`,

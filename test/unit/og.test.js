@@ -89,6 +89,7 @@ function assertPageHead(html, file) {
   const expectedImagePrefix = `${SITE}${page.image}?v=`;
 
   expect(pick(html, /<link rel="canonical" href="([^"]+)">/)).toBe(expectedUrl);
+  expect(pick(html, /<link rel="alternate" type="text\/plain" href="([^"]+)" title="LLMs\.txt">/)).toBe(`${SITE}llms.txt`);
   expect(pick(html, /<meta name="author" content="([^"]+)">/)).toBe(AUTHOR_NAME);
   expect(pick(html, /<meta property="og:type" content="([^"]+)">/)).toBe("website");
   expect(pick(html, /<meta property="og:site_name" content="([^"]+)">/)).toBe(SITE_NAME);
@@ -147,7 +148,9 @@ describe("OG metadata tags", () => {
       expect(svg).toContain('width="1200" height="630"');
       expect(svg).toContain("dohaison.github.io/reachable");
       expect(svg).toContain("#161b24");
+      expect(svg).toContain("#059669");
       expect(svg).toContain("#34d399");
+      expect(svg).not.toContain("#0060d0");
       expect(svg).toContain("187");
       expect(svg).not.toMatch(/filedrop|file drop/i);
     }
@@ -191,12 +194,18 @@ describe("OG build output", () => {
     }
   });
 
-  it("emits robots.txt and sitemap.xml listing all three pages", () => {
+  it("emits robots.txt, sitemap.xml and llms.txt", () => {
     const robots = readFileSync(join(outDir, "robots.txt"), "utf8");
     expect(robots).toContain(`Sitemap: ${SITE}sitemap.xml`);
     const sitemap = readFileSync(join(outDir, "sitemap.xml"), "utf8");
     for (const file of PAGE_FILES) {
       expect(sitemap).toContain(`<loc>${SITE}${PAGES[file].path}</loc>`);
     }
+    const llmsPath = join(outDir, "llms.txt");
+    expect(existsSync(llmsPath), llmsPath).toBe(true);
+    const llms = readFileSync(llmsPath, "utf8");
+    expect(llms).toContain("# Reachable");
+    expect(llms).not.toContain(";");
+    expect(llms).not.toMatch(/filedrop|file drop/i);
   });
 });

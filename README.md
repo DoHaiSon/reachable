@@ -19,7 +19,7 @@
 </p>
 
 <p align="center">
-  <img src="https://dohaison.github.io/reachable/og/index.png" alt="Reachable: check which services your network lets through" width="600">
+  <img src="https://dohaison.github.io/reachable/og/index.png?v=2" alt="Reachable: check which services your network lets through" width="600">
 </p>
 
 ## How it works
@@ -33,7 +33,7 @@
 </p>
 
 <p align="center">
-  Open <a href="https://dohaison.github.io/reachable/">Reachable</a> and it starts checking automatically (add <code>?demo</code> to view sample results). Results are a guide based on what your browser can reach, not final proof.
+  Open <a href="https://dohaison.github.io/reachable/">Reachable</a> and it starts checking automatically. Results are a guide based on what your browser can reach, not final proof.
 </p>
 
 ## Privacy
@@ -63,7 +63,7 @@
 npm ci
 npm run dev                        # site at http://localhost:5173/reachable/
 npm test                           # unit tests (Vitest)
-npm run build                      # build dist/ with OG images, robots.txt and sitemap.xml
+npm run build                      # build static site to dist/
 npx playwright install chromium
 npm run test:e2e                   # browser smoke tests on dist/
 npm run verify:live                # live + simulated accuracy checks against dist/
@@ -78,7 +78,7 @@ python3 tools/fetch_icons.py --registry registry/services.yaml --report report.j
 pytest tools/tests                         # Python tool tests
 ```
 
-`npm run build` outputs to `dist/`, including 1200 × 630 share cards in `dist/og/`, `robots.txt`, and `sitemap.xml` via [tools/og/plugin.js](tools/og/plugin.js).
+`npm run build` outputs to `dist/` with `robots.txt` and `sitemap.xml` via [tools/og/plugin.js](tools/og/plugin.js).
 
 ## Project layout
 
@@ -90,7 +90,7 @@ src/
   ui/           check page UI, category modal, styles, sample registry and demo playback
   i18n/         English and Vietnamese dictionaries
   bg.js  gtag.js  page.js  pages-content.js  shell.js  theme.js
-public/         favicon.svg, theme.js, icons/ (180 icons), registry/registry.json
+public/         favicon.svg, llms.txt, theme.js, icons/ (180 icons), registry/registry.json
 registry/       services.yaml source of truth
 tools/          build_registry.py, fetch_icons.py, verify_live.mjs, og/, tests/
 test/           unit/, e2e/, fixtures/
