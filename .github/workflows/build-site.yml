@@ -21,6 +21,7 @@ on:
       - "src/**"
       - "public/**"
       - "test/**"
+      - "registry/**"
       - "*.html"
       - "package.json"
       - "package-lock.json"
