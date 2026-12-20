@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { isSrflx, probeHost, probeUdp, probeUrl } from "../../../src/engine/probe.js";
+import { buildHttpsStrategies, isSrflx, probeHost, probeUdp, probeUrl } from "../../../src/engine/probe.js";
 import { fakeFetch, fakePeerConnection, fakeWebSocket } from "./probe-fakes.js";
 
 const now = () => Date.now();
@@ -55,6 +55,42 @@ describe("probeUrl", () => {
   });
 });
 
+describe("buildHttpsStrategies", () => {
+  it("orders default path fallbacks with HEAD and cors without redirect manual", () => {
+    const strategies = buildHttpsStrategies(web);
+    expect(strategies).toEqual([
+      { path: "/favicon.ico", method: "GET", mode: "no-cors" },
+      { path: "/robots.txt", method: "GET", mode: "no-cors" },
+      { path: "/favicon.ico", method: "HEAD", mode: "no-cors" },
+      { path: "/", method: "GET", mode: "no-cors" },
+      { path: "/favicon.ico", method: "GET", mode: "cors" },
+    ]);
+  });
+
+  it("deduplicates paths when target specifies an explicit path", () => {
+    expect(buildHttpsStrategies({ ...web, path: "/api-2.0/" })).toEqual([
+      { path: "/api-2.0/", method: "GET", mode: "no-cors" },
+      { path: "/favicon.ico", method: "GET", mode: "no-cors" },
+      { path: "/api-2.0/", method: "HEAD", mode: "no-cors" },
+      { path: "/robots.txt", method: "GET", mode: "no-cors" },
+      { path: "/api-2.0/", method: "GET", mode: "cors" },
+    ]);
+    expect(buildHttpsStrategies({ ...web, path: "/robots.txt" })).toEqual([
+      { path: "/robots.txt", method: "GET", mode: "no-cors" },
+      { path: "/favicon.ico", method: "GET", mode: "no-cors" },
+      { path: "/robots.txt", method: "HEAD", mode: "no-cors" },
+      { path: "/", method: "GET", mode: "no-cors" },
+      { path: "/robots.txt", method: "GET", mode: "cors" },
+    ]);
+  });
+
+  it("returns only the initial GET no-cors strategy when retry is false", () => {
+    expect(buildHttpsStrategies({ ...web, path: "/robots.txt" }, false)).toEqual([
+      { path: "/robots.txt", method: "GET", mode: "no-cors" },
+    ]);
+  });
+});
+
 describe("probeHost over https", () => {
   it("passes on any response, with the probe fetch options", async () => {
     const fetchImpl = fakeFetch([{ delay: 120, ok: true }]);
@@ -62,7 +98,8 @@ describe("probeHost over https", () => {
     expect(result).toMatchObject({ host: "www.example.com", plane: "web", type: "https", outcome: "ok", t_ms: 120, attempt: 1, hint: null });
     expect(Number.isFinite(result.started_at)).toBe(true);
     expect(fetchImpl.calls[0].url).toBe("https://www.example.com/favicon.ico");
-    expect(fetchImpl.calls[0].init).toMatchObject({ mode: "no-cors", cache: "no-store", credentials: "omit", referrerPolicy: "no-referrer" });
+    expect(fetchImpl.calls[0].init).toMatchObject({ method: "GET", mode: "no-cors", cache: "no-store", credentials: "omit", referrerPolicy: "no-referrer" });
+    expect(fetchImpl.calls[0].init.redirect).toBeUndefined();
   });
 
   it("retries a default path failure with /robots.txt after 120 ms", async () => {
@@ -75,32 +112,102 @@ describe("probeHost over https", () => {
     expect(fetchImpl.calls[1].at - fetchImpl.calls[0].at).toBe(170);
   });
 
-  it("falls back to / when /favicon.ico and /robots.txt both fail", async () => {
-    const fetchImpl = fakeFetch([{ delay: 20, ok: false }, { delay: 30, ok: false }, { delay: 40, ok: true }]);
+  it("recovers with HEAD no-cors on the base path at attempt 3", async () => {
+    const fetchImpl = fakeFetch([
+      { delay: 20, ok: false },
+      { delay: 30, ok: false },
+      { delay: 40, ok: true },
+    ]);
     const result = await settle(probeHost(web, { fetchImpl, now, timeoutMs: 3000 }), 1500);
     expect(result).toMatchObject({ outcome: "ok", attempt: 3, t_ms: 40, hint: null });
-    expect(fetchImpl.calls.map((c) => c.url)).toEqual([
-      "https://www.example.com/favicon.ico",
-      "https://www.example.com/robots.txt",
-      "https://www.example.com/",
+    expect(fetchImpl.calls.map((c) => [c.url, c.init.method, c.init.mode])).toEqual([
+      ["https://www.example.com/favicon.ico", "GET", "no-cors"],
+      ["https://www.example.com/robots.txt", "GET", "no-cors"],
+      ["https://www.example.com/favicon.ico", "HEAD", "no-cors"],
     ]);
   });
 
-  it("fails only when all default path attempts fail, hint fast_fail", async () => {
+  it("falls back to / when earlier default strategies fail", async () => {
+    const fetchImpl = fakeFetch([
+      { delay: 20, ok: false },
+      { delay: 20, ok: false },
+      { delay: 20, ok: false },
+      { delay: 40, ok: true },
+    ]);
+    const result = await settle(probeHost(web, { fetchImpl, now, timeoutMs: 3000 }), 2000);
+    expect(result).toMatchObject({ outcome: "ok", attempt: 4, t_ms: 40, hint: null });
+    expect(fetchImpl.calls.map((c) => [c.url, c.init.method, c.init.mode])).toEqual([
+      ["https://www.example.com/favicon.ico", "GET", "no-cors"],
+      ["https://www.example.com/robots.txt", "GET", "no-cors"],
+      ["https://www.example.com/favicon.ico", "HEAD", "no-cors"],
+      ["https://www.example.com/", "GET", "no-cors"],
+    ]);
+  });
+
+  it("recovers with GET cors on the base path at attempt 5", async () => {
+    const fetchImpl = fakeFetch([
+      { delay: 20, ok: false },
+      { delay: 20, ok: false },
+      { delay: 20, ok: false },
+      { delay: 20, ok: false },
+      { delay: 35, ok: true },
+    ]);
+    const result = await settle(probeHost(web, { fetchImpl, now, timeoutMs: 3000 }), 2000);
+    expect(result).toMatchObject({ outcome: "ok", attempt: 5, t_ms: 35, hint: null });
+    expect(fetchImpl.calls[4].url).toBe("https://www.example.com/favicon.ico");
+    expect(fetchImpl.calls[4].init).toMatchObject({ method: "GET", mode: "cors" });
+  });
+
+  it("fails only when all fallback strategies fail, hint fast_fail", async () => {
     const fetchImpl = fakeFetch([{ delay: 40, ok: false }]);
-    const result = await settle(probeHost(web, { fetchImpl, now, timeoutMs: 3000 }), 1500);
-    expect(result).toMatchObject({ outcome: "fail", attempt: 3, t_ms: 40, hint: "fast_fail" });
+    const result = await settle(probeHost(web, { fetchImpl, now, timeoutMs: 3000 }), 2000);
+    expect(result).toMatchObject({ outcome: "fail", attempt: 5, t_ms: 40, hint: "fast_fail" });
+    expect(fetchImpl.calls).toHaveLength(5);
   });
 
-  it("retries an explicit target path once on the same path", async () => {
-    const custom = { ...web, path: "/robots.txt" };
+  it("falls back across default paths, HEAD and cors for an explicit target path", async () => {
+    const custom = { ...web, path: "/api-2.0/" };
     const fetchImpl = fakeFetch([{ delay: 25, ok: false }]);
-    const result = await settle(probeHost(custom, { fetchImpl, now, timeoutMs: 3000 }), 1000);
-    expect(result).toMatchObject({ outcome: "fail", attempt: 2, t_ms: 25, hint: "fast_fail" });
-    expect(fetchImpl.calls.map((c) => c.url)).toEqual([
-      "https://www.example.com/robots.txt",
-      "https://www.example.com/robots.txt",
+    const result = await settle(probeHost(custom, { fetchImpl, now, timeoutMs: 3000 }), 2000);
+    expect(result).toMatchObject({ outcome: "fail", attempt: 5, t_ms: 25, hint: "fast_fail" });
+    expect(fetchImpl.calls.map((c) => [c.url, c.init.method, c.init.mode])).toEqual([
+      ["https://www.example.com/api-2.0/", "GET", "no-cors"],
+      ["https://www.example.com/favicon.ico", "GET", "no-cors"],
+      ["https://www.example.com/api-2.0/", "HEAD", "no-cors"],
+      ["https://www.example.com/robots.txt", "GET", "no-cors"],
+      ["https://www.example.com/api-2.0/", "GET", "cors"],
     ]);
+  });
+
+  it("short-circuits after two consecutive client_blocked failures", async () => {
+    const fetchImpl = fakeFetch([{ delay: 2, ok: false }]);
+    const result = await settle(probeHost(web, {
+      fetchImpl,
+      now,
+      timeoutMs: 3000,
+      getResourceEntries: () => [],
+      getResourceCount: () => 10,
+    }), 1000);
+    expect(result).toMatchObject({ outcome: "fail", attempt: 2, hint: "client_blocked" });
+    expect(fetchImpl.calls).toHaveLength(2);
+  });
+
+  it("resets client_blocked streak after a non-client-blocked failure", async () => {
+    let call = 0;
+    const fetchImpl = fakeFetch([{ delay: 2, ok: false }]);
+    const result = await settle(probeHost(web, {
+      fetchImpl,
+      now,
+      timeoutMs: 3000,
+      getResourceEntries: () => {
+        const index = call++;
+        if (index === 3) return [{ duration: 2 }];
+        return [];
+      },
+      getResourceCount: () => 10,
+    }), 2000);
+    expect(result).toMatchObject({ outcome: "fail", attempt: 4, hint: "client_blocked" });
+    expect(fetchImpl.calls).toHaveLength(4);
   });
 
   it("detects client_blocked for fast failures with no ResourceTiming entry or zero duration", async () => {
@@ -201,16 +308,50 @@ describe("probeHost over https", () => {
 
   it("gives dns_silent for failures at 8 s and later", async () => {
     const fetchImpl = fakeFetch([{ delay: 10012, ok: false }]);
-    const result = await settle(probeHost(web, { fetchImpl, now, timeoutMs: 12000 }), 40000);
-    expect(result).toMatchObject({ outcome: "fail", attempt: 3, hint: "dns_silent" });
+    const result = await settle(probeHost(web, { fetchImpl, now, timeoutMs: 12000 }), 60000);
+    expect(result).toMatchObject({ outcome: "fail", attempt: 5, hint: "dns_silent" });
   });
 
-  it("does not retry a timeout, hint silent_drop", async () => {
+  it("does not retry a timeout by default, hint silent_drop", async () => {
     const fetchImpl = fakeFetch([{ delay: Infinity }]);
     const result = await settle(probeHost(web, { fetchImpl, now, timeoutMs: 3000 }), 7000);
     expect(result).toMatchObject({ outcome: "timeout", attempt: 1, t_ms: 3000, hint: "silent_drop" });
     expect(fetchImpl.calls).toHaveLength(1);
     expect(fetchImpl.calls[0].init.signal.aborted).toBe(true);
+  });
+
+  it("retries a first-attempt HTTPS timeout once with HEAD no-cors when retryTimeout is true", async () => {
+    const fetchImpl = fakeFetch([{ delay: Infinity }, { delay: 100, ok: true }]);
+    const result = await settle(probeHost(web, { fetchImpl, now, timeoutMs: 3000, retryTimeout: true }), 4000);
+    expect(result).toMatchObject({ outcome: "ok", attempt: 2, t_ms: 100, hint: null });
+    expect(fetchImpl.calls).toHaveLength(2);
+    expect(fetchImpl.calls[1].url).toBe("https://www.example.com/favicon.ico");
+    expect(fetchImpl.calls[1].init).toMatchObject({ method: "HEAD", mode: "no-cors" });
+    expect(fetchImpl.calls[1].at - fetchImpl.calls[0].at).toBe(3120);
+  });
+
+  it("scales timeout by 1.5x up to MAX_TIMEOUT_MS on smart timeout retry", async () => {
+    const hangFetch = fakeFetch([{ delay: Infinity }]);
+    const scaled = await settle(probeHost(web, { fetchImpl: hangFetch, now, timeoutMs: 3000, retryTimeout: true }), 9000);
+    expect(scaled).toMatchObject({ outcome: "timeout", attempt: 2, t_ms: 4500, hint: "silent_drop" });
+    expect(hangFetch.calls).toHaveLength(2);
+
+    const cappedFetch = fakeFetch([{ delay: Infinity }]);
+    const capped = await settle(probeHost(web, { fetchImpl: cappedFetch, now, timeoutMs: 10000, retryTimeout: true }), 25000);
+    expect(capped).toMatchObject({ outcome: "timeout", attempt: 2, t_ms: 12000, hint: "silent_drop" });
+    expect(cappedFetch.calls).toHaveLength(2);
+  });
+
+  it("skips smart timeout retry when retry is false or attempt > 1", async () => {
+    const noRetry = fakeFetch([{ delay: Infinity }]);
+    const skipped = await settle(probeHost(web, { fetchImpl: noRetry, now, timeoutMs: 3000, retry: false, retryTimeout: true }), 9000);
+    expect(skipped).toMatchObject({ outcome: "timeout", attempt: 1, t_ms: 3000, hint: "silent_drop" });
+    expect(noRetry.calls).toHaveLength(1);
+
+    const failThenHang = fakeFetch([{ delay: 40, ok: false }, { delay: Infinity }]);
+    const second = await settle(probeHost(web, { fetchImpl: failThenHang, now, timeoutMs: 3000, retryTimeout: true }), 9000);
+    expect(second).toMatchObject({ outcome: "timeout", attempt: 2, t_ms: 3000, hint: "silent_drop" });
+    expect(failThenHang.calls).toHaveLength(2);
   });
 
   it("retries a failure that then times out", async () => {

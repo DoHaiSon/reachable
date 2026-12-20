@@ -8,7 +8,7 @@
  * confidence and never changes a verdict.
  */
 
-export const MIN_TIMEOUT_MS = 3000;
+export const MIN_TIMEOUT_MS = 5000;
 export const MAX_TIMEOUT_MS = 12000;
 export const TIMEOUT_FACTOR = 6;
 export const DNS_SILENT_MS = 8000;
@@ -26,7 +26,7 @@ export const RETRY_DELAY_MS = 120;
  *
  * Returns
  * -------
- * clamp(max(3000, 6 * r0), 3000, 12000) in milliseconds, and the upper bound
+ * clamp(max(5000, 6 * r0), 5000, 12000) in milliseconds, and the upper bound
  * when r0 is not known.
  */
 export function timeoutFor(r0) {

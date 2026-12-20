@@ -7,15 +7,15 @@
  *
  * HTTPS: an opaque no-cors response means TCP, TLS and HTTP all passed, any
  * HTTP status counts. Requests use cache: "no-store" without a random query
- * string so WAFs do not challenge them. When a default HTTPS target fails
- * before the timeout, /robots.txt and then / are tried after 120 ms pauses so
- * CORP headers or WAF rules on /favicon.ico do not cause false failures. An
- * explicit target.path or ws target is retried once on the same path. A
- * timeout is not retried, a silent drop already costs up to 12 s.
+ * string so WAFs do not challenge them. When an HTTPS attempt fails before
+ * the timeout, fallback paths, HEAD no-cors, and GET cors are tried after
+ * 120 ms pauses so CORP headers, method filters, or WAF rules do not cause
+ * false failures. A ws target is retried once on the same path. A timeout is
+ * only retried once with HEAD no-cors when retryTimeout is enabled.
  * Plain http and port 80 are never probed (spike S2).
  */
 
-import { CLIENT_BLOCK_MS, RETRY_DELAY_MS, hintFor, timeoutFor } from "./timing.js";
+import { CLIENT_BLOCK_MS, MAX_TIMEOUT_MS, RETRY_DELAY_MS, hintFor, timeoutFor } from "./timing.js";
 
 export const DEFAULT_PATH = "/favicon.ico";
 export const FALLBACK_PATHS = ["/robots.txt", "/"];
@@ -174,6 +174,37 @@ function isClientBlocked(tMs, beforeCount, totalBefore, url, env, r0 = null) {
 }
 
 /**
+ * Snapshot ResourceTiming counts before one HTTPS attempt.
+ *
+ * Parameters
+ * ----------
+ * url
+ *     Probed URL.
+ * env
+ *     Full probe context.
+ *
+ * Returns
+ * -------
+ * Object with checkPerf, beforeCount and totalBefore.
+ */
+function readResourceSnapshot(url, env) {
+  const checkPerf = typeof env.getResourceEntries === "function";
+  if (!checkPerf) return { checkPerf: false, beforeCount: null, totalBefore: null };
+  const beforeEntries = readEntries(env.getResourceEntries, url);
+  const beforeCount = beforeEntries ? beforeEntries.length : null;
+  let totalBefore = null;
+  if (typeof env.getResourceCount === "function") {
+    try {
+      const count = env.getResourceCount();
+      totalBefore = Number.isFinite(count) ? count : null;
+    } catch {
+      totalBefore = null;
+    }
+  }
+  return { checkPerf: true, beforeCount, totalBefore };
+}
+
+/**
  * Race a probe against its timeout and the run's abort signal.
  *
  * Parameters
@@ -224,23 +255,61 @@ async function timedAttempt(start, timeoutMs, env) {
 }
 
 /**
- * One no-cors fetch attempt.
+ * Build the ordered HTTPS fallback strategies for a target.
+ *
+ * Parameters
+ * ----------
+ * target
+ *     ProbeTarget with an optional path.
+ * retry
+ *     When false, only return the single initial GET no-cors strategy.
+ *
+ * Returns
+ * -------
+ * Ordered list of {path, method, mode} objects without duplicates in the
+ * fallback path list.
+ */
+export function buildHttpsStrategies(target, retry = true) {
+  const basePath = target.path || DEFAULT_PATH;
+  if (retry === false) {
+    return [{ path: basePath, method: "GET", mode: "no-cors" }];
+  }
+  const seen = new Set();
+  const paths = [];
+  for (const candidate of [basePath, DEFAULT_PATH, ...FALLBACK_PATHS]) {
+    if (seen.has(candidate)) continue;
+    seen.add(candidate);
+    paths.push(candidate);
+  }
+  const strategies = [{ path: paths[0], method: "GET", mode: "no-cors" }];
+  if (paths[1]) strategies.push({ path: paths[1], method: "GET", mode: "no-cors" });
+  strategies.push({ path: paths[0], method: "HEAD", mode: "no-cors" });
+  if (paths[2]) strategies.push({ path: paths[2], method: "GET", mode: "no-cors" });
+  strategies.push({ path: paths[0], method: "GET", mode: "cors" });
+  return strategies;
+}
+
+/**
+ * One HTTPS fetch attempt.
  *
  * Parameters
  * ----------
  * url
- *     The https address, already cache-busted.
+ *     The https address, already cache-busted when requested.
  * env
  *     Full probe context.
+ * options
+ *     Optional {method, mode}, defaulting to GET and no-cors.
  *
  * Returns
  * -------
  * A function for timedAttempt: it gets an AbortSignal and resolves to "ok"
  * when any response arrives, or rejects when the fetch fails.
  */
-function httpsAttempt(url, env) {
+function httpsAttempt(url, env, { method = "GET", mode = "no-cors" } = {}) {
   return (signal) => env.fetchImpl(url, {
-    mode: "no-cors",
+    method,
+    mode,
     cache: "no-store",
     credentials: "omit",
     referrerPolicy: "no-referrer",
@@ -293,14 +362,16 @@ function wsAttempt(url, env) {
  *     ProbeTarget {host, plane, type, path}.
  * ctx
  *     Probe context (see engineContext) plus timeoutMs, or r0 to derive it
- *     with timeoutFor, and retry (default true).
+ *     with timeoutFor, retry (default true), and retryTimeout (default false).
  *
  * Returns
  * -------
  * A promise of a ProbeResult {host, plane, type, outcome, t_ms, attempt,
- * started_at, hint}. Only a "fail" is retried, a "timeout" stays at attempt
- * 1. outcome and t_ms come from the last attempt. It rejects
- * with an AbortError when the run's signal fires.
+ * started_at, hint}. A "fail" steps through fallback strategies unless two
+ * consecutive attempts are flagged client_blocked. A "timeout" on attempt 1 is
+ * retried once over HTTPS with HEAD no-cors when retryTimeout is true.
+ * outcome and t_ms come from the last attempt. It rejects with an AbortError
+ * when the run's signal fires.
  */
 export async function probeHost(target, ctx = {}) {
   if (target.type !== "https" && target.type !== "ws") {
@@ -311,39 +382,77 @@ export async function probeHost(target, ctx = {}) {
   const makeAttempt = target.type === "ws" ? wsAttempt : httpsAttempt;
   const startedAt = env.clock();
   const basePath = target.path || (target.type === "ws" ? "/" : DEFAULT_PATH);
-  const paths = ctx.retry === false
-    ? [basePath]
-    : (target.type === "https" && !target.path)
-      ? [DEFAULT_PATH, ...FALLBACK_PATHS]
-      : [basePath, basePath];
+  const allowRetry = ctx.retry !== false;
+  const strategies = target.type === "https"
+    ? buildHttpsStrategies(target, allowRetry)
+    : (allowRetry ? [{ path: basePath }, { path: basePath }] : [{ path: basePath }]);
 
   let result;
   let attempt = 0;
-  for (let i = 0; i < paths.length; i++) {
+  let finalTimeoutMs = timeoutMs;
+  let clientBlockedStreak = 0;
+  for (let i = 0; i < strategies.length; i++) {
     if (i > 0) {
       await env.sleep(RETRY_DELAY_MS);
       if (env.signal && env.signal.aborted) throw abortError();
     }
-    const url = probeUrl(target, env.random, { path: paths[i] });
-    const checkPerf = target.type === "https" && typeof env.getResourceEntries === "function";
-    const beforeEntries = checkPerf ? readEntries(env.getResourceEntries, url) : null;
-    const beforeCount = beforeEntries ? beforeEntries.length : null;
-    let totalBefore = null;
-    if (checkPerf && typeof env.getResourceCount === "function") {
-      try {
-        const count = env.getResourceCount();
-        totalBefore = Number.isFinite(count) ? count : null;
-      } catch {
-        totalBefore = null;
-      }
-    }
-    result = await timedAttempt(makeAttempt(url, env), timeoutMs, env);
+    const strategy = strategies[i];
+    const url = probeUrl(target, env.random, { path: strategy.path });
+    const snapshot = target.type === "https"
+      ? readResourceSnapshot(url, env)
+      : { checkPerf: false, beforeCount: null, totalBefore: null };
+    result = await timedAttempt(makeAttempt(url, env, strategy), timeoutMs, env);
     attempt = i + 1;
-    if (result.outcome === "fail" && checkPerf) {
-      result.client_blocked = isClientBlocked(result.t_ms, beforeCount, totalBefore, url, env, ctx.r0);
+    if (result.outcome === "fail" && snapshot.checkPerf) {
+      result.client_blocked = isClientBlocked(
+        result.t_ms,
+        snapshot.beforeCount,
+        snapshot.totalBefore,
+        url,
+        env,
+        ctx.r0,
+      );
+    }
+    if (result.outcome === "fail" && result.client_blocked) {
+      clientBlockedStreak += 1;
+      if (clientBlockedStreak >= 2) break;
+    } else {
+      clientBlockedStreak = 0;
     }
     if (result.outcome !== "fail") break;
   }
+
+  if (
+    target.type === "https"
+    && result.outcome === "timeout"
+    && attempt === 1
+    && allowRetry
+    && ctx.retryTimeout === true
+  ) {
+    await env.sleep(RETRY_DELAY_MS);
+    if (env.signal && env.signal.aborted) throw abortError();
+    const retryTimeoutMs = Math.min(MAX_TIMEOUT_MS, Math.round(timeoutMs * 1.5));
+    const url = probeUrl(target, env.random, { path: basePath });
+    const snapshot = readResourceSnapshot(url, env);
+    result = await timedAttempt(
+      httpsAttempt(url, env, { method: "HEAD", mode: "no-cors" }),
+      retryTimeoutMs,
+      env,
+    );
+    attempt += 1;
+    finalTimeoutMs = retryTimeoutMs;
+    if (result.outcome === "fail" && snapshot.checkPerf) {
+      result.client_blocked = isClientBlocked(
+        result.t_ms,
+        snapshot.beforeCount,
+        snapshot.totalBefore,
+        url,
+        env,
+        ctx.r0,
+      );
+    }
+  }
+
   return {
     host: target.host,
     plane: target.plane,
@@ -352,7 +461,7 @@ export async function probeHost(target, ctx = {}) {
     t_ms: result.t_ms,
     attempt,
     started_at: startedAt,
-    hint: hintFor(result, timeoutMs),
+    hint: hintFor(result, finalTimeoutMs),
   };
 }
 

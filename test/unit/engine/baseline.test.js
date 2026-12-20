@@ -38,7 +38,7 @@ describe("measureBaseline", () => {
     const result = await run;
     expect(result.status).toBe("ok");
     expect(result.r0).toBe(200);
-    expect(result.timeout_ms).toBe(3000);
+    expect(result.timeout_ms).toBe(5000);
     expect(result.samples).toHaveLength(4);
     expect(fetchImpl.calls).toHaveLength(4);
     expect(fetchImpl.calls.every((c) => c.at === fetchImpl.calls[0].at)).toBe(true);
