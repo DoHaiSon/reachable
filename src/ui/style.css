@@ -861,49 +861,250 @@ html[data-cached-run] #splash { display: none; }
   letter-spacing: -0.02em;
   color: var(--text);
 }
-.splash-worker { display: grid; place-items: center; width: 200px; height: 156px; }
-.stage-worker-svg { display: block; overflow: visible; }
-.stage-worker-svg .sw-glow { fill: color-mix(in srgb, var(--accent) 14%, transparent); animation: sw-glow 2.4s ease-in-out infinite; }
-.stage-worker-svg .sw-desk { stroke: var(--border-strong); stroke-width: 3; stroke-linecap: round; }
-.stage-worker-svg .sw-desk-sub { stroke: var(--border); stroke-width: 2; stroke-linecap: round; }
-.stage-worker-svg .sw-mug { fill: var(--border); stroke: var(--muted); stroke-width: 2; }
-.stage-worker-svg .sw-mug-handle { fill: none; stroke: var(--muted); stroke-width: 2; stroke-linecap: round; }
-.stage-worker-svg .sw-steam { fill: none; stroke: var(--muted); stroke-width: 1.8; stroke-linecap: round; opacity: 0; }
-.stage-worker-svg .sw-steam-1 { animation: sw-steam 2.2s ease-in-out infinite; }
-.stage-worker-svg .sw-steam-2 { animation: sw-steam 2.2s ease-in-out 0.9s infinite; }
-.stage-worker-svg .sw-torso { fill: color-mix(in srgb, var(--accent) 22%, var(--surface)); stroke: var(--accent); stroke-width: 2.2; stroke-linejoin: round; }
-.stage-worker-svg .sw-collar { fill: none; stroke: var(--accent); stroke-width: 2; stroke-linecap: round; opacity: 0.7; }
-.stage-worker-svg .sw-face { fill: var(--surface); stroke: var(--text); stroke-width: 2.2; }
-.stage-worker-svg .sw-hair { fill: var(--text); }
-.stage-worker-svg .sw-hp-band { fill: none; stroke: var(--accent); stroke-width: 2.8; stroke-linecap: round; }
-.stage-worker-svg .sw-hp-cup { fill: var(--accent); stroke: var(--surface); stroke-width: 1.5; }
-.stage-worker-svg .sw-eye { fill: var(--text); }
-.stage-worker-svg .sw-smile { fill: none; stroke: var(--text); stroke-width: 1.8; stroke-linecap: round; }
-.stage-worker-svg .sw-laptop-base { fill: var(--muted); }
-.stage-worker-svg .sw-led { fill: var(--ok); animation: worker-wave 1.4s ease-in-out infinite; }
-.stage-worker-svg .sw-laptop-screen { fill: color-mix(in srgb, var(--accent) 28%, var(--surface)); stroke: var(--accent); stroke-width: 2.2; stroke-linejoin: round; }
-.stage-worker-svg .sw-screen-line { stroke: var(--accent); stroke-width: 2.2; stroke-linecap: round; opacity: 0.4; }
-.stage-worker-svg .sw-screen-line-1 { animation: worker-wave 1.3s ease-in-out infinite; }
-.stage-worker-svg .sw-screen-line-2 { animation: worker-wave 1.3s ease-in-out 0.35s infinite; }
-.stage-worker-svg .sw-hand { fill: var(--surface); stroke: var(--text); stroke-width: 1.8; }
-.stage-worker-svg .sw-wave { fill: none; stroke: var(--accent); stroke-width: 2.4; stroke-linecap: round; opacity: 0.16; }
-.stage-worker-svg .sw-signal-dot { fill: var(--accent); animation: worker-wave 1.5s ease-in-out infinite; }
-.stage-worker-svg .sw-head { animation: worker-bob 1.9s ease-in-out infinite; transform-origin: 71px 70px; }
-.stage-worker-svg .sw-hand-l { animation: worker-type 0.55s ease-in-out infinite; }
-.stage-worker-svg .sw-hand-r { animation: worker-type 0.55s ease-in-out 0.27s infinite; }
-.stage-worker-svg .sw-wave-1 { animation: worker-wave 1.5s ease-in-out infinite; }
-.stage-worker-svg .sw-wave-2 { animation: worker-wave 1.5s ease-in-out 0.25s infinite; }
-.stage-worker-svg .sw-wave-3 { animation: worker-wave 1.5s ease-in-out 0.5s infinite; }
-@keyframes sw-glow {
-  0%, 100% { transform: scale(0.95); opacity: 0.65; }
-  50% { transform: scale(1.06); opacity: 1; }
+.splash-worker { display: grid; place-items: center; width: 260px; height: 170px; max-width: 100%; }
+.stage-worker-svg {
+  --sr-emerald: #10b981;
+  --sr-dial-core: color-mix(in srgb, var(--logo-accent) 14%, var(--surface));
+  --sr-dial-mid: color-mix(in srgb, var(--surface) 92%, var(--bg));
+  --sr-dial-edge: color-mix(in srgb, var(--text) 5%, var(--surface));
+  --sr-card-top: color-mix(in srgb, var(--surface) 96%, transparent);
+  --sr-card-bot: color-mix(in srgb, var(--surface) 78%, var(--bg));
+  --sr-rim-top: color-mix(in srgb, var(--text) 9%, #ffffff);
+  --sr-rim-bot: color-mix(in srgb, var(--text) 18%, transparent);
+  --sr-grid-stroke: color-mix(in srgb, var(--text) 12%, transparent);
+  --sr-ring-stroke: color-mix(in srgb, var(--sr-emerald) 32%, var(--border-strong));
+  --sr-halo-fill: color-mix(in srgb, var(--sr-emerald) 8%, transparent);
+  --sr-card-shadow: drop-shadow(0 3px 5px rgba(15, 23, 42, 0.08));
+  display: block;
+  width: 100%;
+  max-width: 260px;
+  height: auto;
+  overflow: hidden;
 }
-@keyframes sw-steam {
-  0% { transform: translateY(3px); opacity: 0; }
-  35% { opacity: 0.7; }
-  100% { transform: translateY(-9px); opacity: 0; }
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .stage-worker-svg {
+    --sr-emerald: var(--logo-accent);
+    --sr-dial-core: color-mix(in srgb, var(--logo-accent) 18%, var(--logo-plate));
+    --sr-dial-mid: color-mix(in srgb, var(--logo-plate) 92%, var(--bg));
+    --sr-dial-edge: color-mix(in srgb, var(--logo-plate) 72%, var(--bg));
+    --sr-card-top: color-mix(in srgb, var(--surface) 88%, rgba(255, 255, 255, 0.08));
+    --sr-card-bot: color-mix(in srgb, var(--logo-plate) 86%, var(--bg));
+    --sr-rim-top: rgba(255, 255, 255, 0.24);
+    --sr-rim-bot: rgba(255, 255, 255, 0.07);
+    --sr-grid-stroke: rgba(235, 235, 245, 0.14);
+    --sr-ring-stroke: color-mix(in srgb, var(--logo-accent) 34%, rgba(255, 255, 255, 0.12));
+    --sr-halo-fill: color-mix(in srgb, var(--sr-emerald) 10%, transparent);
+    --sr-card-shadow: drop-shadow(0 4px 6px rgba(0, 0, 0, 0.42));
+  }
 }
-.stage-worker-svg .sw-glow { transform-origin: 118px 76px; }
+:root[data-theme="dark"] .stage-worker-svg {
+  --sr-emerald: var(--logo-accent);
+  --sr-dial-core: color-mix(in srgb, var(--logo-accent) 18%, var(--logo-plate));
+  --sr-dial-mid: color-mix(in srgb, var(--logo-plate) 92%, var(--bg));
+  --sr-dial-edge: color-mix(in srgb, var(--logo-plate) 72%, var(--bg));
+  --sr-card-top: color-mix(in srgb, var(--surface) 88%, rgba(255, 255, 255, 0.08));
+  --sr-card-bot: color-mix(in srgb, var(--logo-plate) 86%, var(--bg));
+  --sr-rim-top: rgba(255, 255, 255, 0.24);
+  --sr-rim-bot: rgba(255, 255, 255, 0.07);
+  --sr-grid-stroke: rgba(235, 235, 245, 0.14);
+  --sr-ring-stroke: color-mix(in srgb, var(--logo-accent) 34%, rgba(255, 255, 255, 0.12));
+  --sr-halo-fill: color-mix(in srgb, var(--sr-emerald) 10%, transparent);
+  --sr-card-shadow: drop-shadow(0 4px 6px rgba(0, 0, 0, 0.42));
+}
+
+.stage-worker-svg .sr-grad-dial-in { stop-color: var(--sr-dial-core); }
+.stage-worker-svg .sr-grad-dial-mid { stop-color: var(--sr-dial-mid); }
+.stage-worker-svg .sr-grad-dial-out { stop-color: var(--sr-dial-edge); }
+.stage-worker-svg .sr-grad-sweep-head { stop-color: var(--sr-emerald); stop-opacity: 0.34; }
+.stage-worker-svg .sr-grad-sweep-tail { stop-color: var(--sr-emerald); stop-opacity: 0; }
+.stage-worker-svg .sr-grad-card-top { stop-color: var(--sr-card-top); }
+.stage-worker-svg .sr-grad-card-bot { stop-color: var(--sr-card-bot); }
+.stage-worker-svg .sr-grad-rim-top { stop-color: var(--sr-rim-top); }
+.stage-worker-svg .sr-grad-rim-bot { stop-color: var(--sr-rim-bot); }
+.stage-worker-svg .sr-grad-wave-start { stop-color: var(--accent); }
+.stage-worker-svg .sr-grad-wave-mid { stop-color: var(--sr-emerald); }
+.stage-worker-svg .sr-grad-wave-end { stop-color: var(--ok); }
+
+.stage-worker-svg .sr-halo {
+  fill: var(--sr-halo-fill);
+  transform-box: view-box;
+  transform-origin: 130px 85px;
+  animation: sr-halo-pulse 3.2s ease-in-out infinite;
+}
+.stage-worker-svg .sr-link {
+  stroke: color-mix(in srgb, var(--sr-emerald) 45%, var(--border-strong));
+  stroke-width: 1.2;
+  stroke-dasharray: 2 2.5;
+  stroke-linecap: round;
+}
+.stage-worker-svg .sr-dial-plate {
+  fill: var(--sr-card-bot);
+  stroke: var(--sr-rim-bot);
+  stroke-width: 1;
+}
+.stage-worker-svg .sr-dial-fill { fill: url(#sr-dial-bg); }
+.stage-worker-svg .sr-axis { stroke: var(--sr-grid-stroke); stroke-width: 0.9; }
+.stage-worker-svg .sr-axis-diag { stroke: var(--sr-grid-stroke); stroke-width: 0.7; stroke-dasharray: 2 3.5; opacity: 0.75; }
+.stage-worker-svg .sr-ring { fill: none; }
+.stage-worker-svg .sr-ring-outer { stroke: var(--sr-ring-stroke); stroke-width: 1.2; }
+.stage-worker-svg .sr-ring-mid { stroke: color-mix(in srgb, var(--sr-emerald) 28%, var(--sr-grid-stroke)); stroke-width: 1; stroke-dasharray: 4 3.5; }
+.stage-worker-svg .sr-ring-inner { stroke: color-mix(in srgb, var(--sr-emerald) 34%, var(--sr-grid-stroke)); stroke-width: 1; }
+.stage-worker-svg .sr-tick { stroke: var(--muted); stroke-width: 1; stroke-linecap: round; opacity: 0.4; }
+.stage-worker-svg .sr-tick-main { stroke: var(--sr-emerald); stroke-width: 1.4; opacity: 0.8; }
+
+.stage-worker-svg .sr-sweep {
+  transform-box: view-box;
+  transform-origin: 130px 85px;
+  animation: sr-sweep-spin 3.6s linear infinite;
+}
+.stage-worker-svg .sr-sweep-sector { fill: url(#sr-sweep-grad); }
+.stage-worker-svg .sr-sweep-echo { fill: color-mix(in srgb, var(--sr-emerald) 14%, transparent); }
+.stage-worker-svg .sr-sweep-beam { stroke: var(--sr-emerald); stroke-width: 1.6; stroke-linecap: round; opacity: 0.92; }
+.stage-worker-svg .sr-sweep-tip { fill: var(--sr-emerald); opacity: 0.95; }
+
+.stage-worker-svg .sr-ray { stroke-width: 0.9; stroke-dasharray: 2 3; stroke-linecap: round; opacity: 0.5; }
+.stage-worker-svg .sr-ray-ok { stroke: var(--ok); }
+.stage-worker-svg .sr-ray-accent { stroke: var(--accent); }
+.stage-worker-svg .sr-ray-violet { stroke: var(--region); }
+.stage-worker-svg .sr-ray-amber { stroke: var(--partial); }
+
+.stage-worker-svg .sr-ping {
+  fill: none;
+  stroke-width: 1.4;
+  transform-box: view-box;
+  opacity: 0;
+  animation: sr-node-ping 3.6s ease-out infinite;
+}
+.stage-worker-svg .sr-ping-ok { stroke: var(--sr-emerald); }
+.stage-worker-svg .sr-ping-accent { stroke: var(--accent); }
+.stage-worker-svg .sr-ping-violet { stroke: var(--region); }
+.stage-worker-svg .sr-ping-amber { stroke: var(--partial); }
+.stage-worker-svg .sr-ping-1 { transform-origin: 159.6px 49.8px; animation-delay: 0.4s; }
+.stage-worker-svg .sr-ping-2 { transform-origin: 197px 73.2px; animation-delay: 0.8s; }
+.stage-worker-svg .sr-ping-3 { transform-origin: 160.8px 119.2px; animation-delay: 1.38s; }
+.stage-worker-svg .sr-ping-4 { transform-origin: 98.1px 145px; animation-delay: 2.08s; }
+.stage-worker-svg .sr-ping-5 { transform-origin: 106.2px 81.7px; animation-delay: 2.78s; }
+.stage-worker-svg .sr-ping-6 { transform-origin: 105.6px 46px; animation-delay: 3.28s; }
+
+.stage-worker-svg .sr-dot {
+  stroke: var(--surface);
+  stroke-width: 1.2;
+  transform-box: view-box;
+  animation: sr-node-glow 3.6s ease-in-out infinite;
+}
+.stage-worker-svg .sr-dot-ok { fill: var(--sr-emerald); }
+.stage-worker-svg .sr-dot-accent { fill: var(--accent); }
+.stage-worker-svg .sr-dot-violet { fill: var(--region); }
+.stage-worker-svg .sr-dot-amber { fill: var(--partial); }
+.stage-worker-svg .sr-dot-1 { transform-origin: 159.6px 49.8px; animation-delay: 0.4s; }
+.stage-worker-svg .sr-dot-2 { transform-origin: 197px 73.2px; animation-delay: 0.8s; }
+.stage-worker-svg .sr-dot-3 { transform-origin: 160.8px 119.2px; animation-delay: 1.38s; }
+.stage-worker-svg .sr-dot-4 { transform-origin: 98.1px 145px; animation-delay: 2.08s; }
+.stage-worker-svg .sr-dot-5 { transform-origin: 106.2px 81.7px; animation-delay: 2.78s; }
+.stage-worker-svg .sr-dot-6 { transform-origin: 105.6px 46px; animation-delay: 3.28s; }
+
+.stage-worker-svg .sr-core-pulse {
+  fill: none;
+  stroke: var(--sr-emerald);
+  stroke-width: 1.6;
+  transform-box: view-box;
+  transform-origin: 130px 85px;
+  animation: sr-core-pulse 2.2s ease-out infinite;
+}
+.stage-worker-svg .sr-core-ring {
+  fill: color-mix(in srgb, var(--logo-accent) 16%, transparent);
+  stroke: color-mix(in srgb, var(--logo-accent) 42%, transparent);
+  stroke-width: 1;
+}
+.stage-worker-svg .sr-core-plate { fill: var(--logo-plate); }
+.stage-worker-svg .sr-core-rim { fill: none; stroke: rgba(255, 255, 255, 0.2); stroke-width: 0.9; }
+.stage-worker-svg .sr-core-dot { fill: var(--logo-accent); }
+.stage-worker-svg .sr-core-arc-in { fill: none; stroke: var(--logo-accent); stroke-width: 1.9; stroke-linecap: round; }
+.stage-worker-svg .sr-core-arc-out { fill: none; stroke: var(--logo-ink); stroke-width: 1.9; stroke-linecap: round; }
+.stage-worker-svg .sr-core-beacon {
+  fill: var(--logo-accent);
+  transform-box: view-box;
+  transform-origin: 135.2px 79.8px;
+  animation: sr-beacon-blink 1.8s ease-in-out infinite;
+}
+
+.stage-worker-svg .sr-card-group { filter: var(--sr-card-shadow); }
+.stage-worker-svg .sr-card { fill: url(#sr-card-bg); }
+.stage-worker-svg .sr-card-rim { fill: none; stroke: url(#sr-card-rim); stroke-width: 1; }
+.stage-worker-svg .sr-card-dot { transform-box: fill-box; transform-origin: center; }
+.stage-worker-svg .sr-card-dot-ok { fill: var(--sr-emerald); animation: sr-beacon-blink 2s ease-in-out infinite; }
+.stage-worker-svg .sr-card-dot-accent { fill: var(--accent); animation: sr-beacon-blink 2s ease-in-out 0.6s infinite; }
+.stage-worker-svg .sr-card-title { fill: color-mix(in srgb, var(--text) 24%, transparent); }
+.stage-worker-svg .sr-card-pip { fill: color-mix(in srgb, var(--accent) 46%, transparent); }
+.stage-worker-svg .sr-card-pip-ok { fill: color-mix(in srgb, var(--sr-emerald) 55%, transparent); }
+
+.stage-worker-svg .sr-bar-track { fill: color-mix(in srgb, var(--text) 10%, transparent); }
+.stage-worker-svg .sr-bar-fill {
+  transform-box: fill-box;
+  transform-origin: left center;
+}
+.stage-worker-svg .sr-bar-1 { fill: var(--sr-emerald); animation: sr-bar-pulse-a 2.2s ease-in-out infinite; }
+.stage-worker-svg .sr-bar-2 { fill: var(--accent); animation: sr-bar-pulse-b 2.2s ease-in-out 0.35s infinite; }
+.stage-worker-svg .sr-bar-3 { fill: var(--region); animation: sr-bar-pulse-c 2.2s ease-in-out 0.7s infinite; }
+
+.stage-worker-svg .sr-wave-grid { stroke: var(--sr-grid-stroke); stroke-width: 0.75; stroke-dasharray: 2 2.5; }
+.stage-worker-svg .sr-wave-bg {
+  fill: none;
+  stroke: color-mix(in srgb, var(--sr-emerald) 24%, var(--sr-grid-stroke));
+  stroke-width: 1.4;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.stage-worker-svg .sr-wave-line {
+  fill: none;
+  stroke: url(#sr-wave-grad);
+  stroke-width: 1.9;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-dasharray: 38 62;
+  stroke-dashoffset: 100;
+  animation: sr-wave-sweep 2.2s linear infinite;
+}
+
+@keyframes sr-sweep-spin {
+  to { transform: rotate(360deg); }
+}
+@keyframes sr-halo-pulse {
+  0%, 100% { transform: scale(0.95); opacity: 0.55; }
+  50% { transform: scale(1.03); opacity: 1; }
+}
+@keyframes sr-core-pulse {
+  0% { transform: scale(0.92); opacity: 0.75; }
+  75%, 100% { transform: scale(1.58); opacity: 0; }
+}
+@keyframes sr-node-ping {
+  0% { transform: scale(0.75); opacity: 0.9; }
+  38%, 100% { transform: scale(2.8); opacity: 0; }
+}
+@keyframes sr-node-glow {
+  0% { transform: scale(1.25); opacity: 1; }
+  28%, 100% { transform: scale(0.92); opacity: 0.78; }
+}
+@keyframes sr-beacon-blink {
+  0%, 100% { opacity: 1; transform: scale(1); }
+  50% { opacity: 0.52; transform: scale(0.86); }
+}
+@keyframes sr-bar-pulse-a {
+  0%, 100% { transform: scaleX(0.42); opacity: 0.78; }
+  50% { transform: scaleX(0.95); opacity: 1; }
+}
+@keyframes sr-bar-pulse-b {
+  0%, 100% { transform: scaleX(0.82); opacity: 0.95; }
+  50% { transform: scaleX(0.4); opacity: 0.74; }
+}
+@keyframes sr-bar-pulse-c {
+  0%, 100% { transform: scaleX(0.36); opacity: 0.75; }
+  50% { transform: scaleX(0.86); opacity: 1; }
+}
+@keyframes sr-wave-sweep {
+  0% { stroke-dashoffset: 100; }
+  100% { stroke-dashoffset: 0; }
+}
 .splash-status {
   margin: 0;
   min-height: 1.5em;
@@ -1169,7 +1370,23 @@ dialog.sheet::backdrop { background: var(--backdrop); }
 .pill-text { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 @keyframes pulse { 50% { opacity: 0.35; } }
 @media (prefers-reduced-motion: reduce) {
-  .pill-dot, .worker-svg .w-head, .worker-svg .w-hand, .worker-svg .w-wave { animation: none; }
+  .pill-dot,
+  .worker-svg .w-head,
+  .worker-svg .w-hand,
+  .worker-svg .w-wave,
+  .stage-worker-svg .sr-halo,
+  .stage-worker-svg .sr-sweep,
+  .stage-worker-svg .sr-ping,
+  .stage-worker-svg .sr-dot,
+  .stage-worker-svg .sr-core-pulse,
+  .stage-worker-svg .sr-core-beacon,
+  .stage-worker-svg .sr-card-dot,
+  .stage-worker-svg .sr-bar-fill,
+  .stage-worker-svg .sr-wave-line { animation: none; }
+  .stage-worker-svg .sr-bar-1 { transform: scaleX(0.86); }
+  .stage-worker-svg .sr-bar-2 { transform: scaleX(0.62); }
+  .stage-worker-svg .sr-bar-3 { transform: scaleX(0.44); }
+  .stage-worker-svg .sr-wave-line { stroke-dasharray: none; stroke-dashoffset: 0; }
   .worker-anim, .band-range, .band-mark, .progress-fill, .cat-card, .link-card { transition: none; }
 }
 @media (prefers-contrast: more) {
