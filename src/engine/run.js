@@ -114,8 +114,8 @@ export function planRealRun(registry, { mode = "quick", categories, hosts = [] }
  *     Function(host) giving a promise of a DohResult, used only when every
  *     plane failed.
  * extra
- *     Optional ``{regionRejected, udpBlocked, altPortsBlocked}`` flags from
- *     region, UDP and non-443 port checks.
+ *     Optional ``{regionRejected, udpBlocked, altPortsBlocked, wsBlocked}``
+ *     flags from region, UDP, non-443 port and WebSocket checks.
  *
  * Returns
  * -------
@@ -124,7 +124,7 @@ export function planRealRun(registry, { mode = "quick", categories, hosts = [] }
  */
 export async function verdictOf(service, results, capability, lookup, extra = {}) {
   const geoRestricted = service.geo_restricted || null;
-  const { regionRejected = false, udpBlocked = false, altPortsBlocked = false } = extra;
+  const { regionRejected = false, udpBlocked = false, altPortsBlocked = false, wsBlocked = false } = extra;
   if (capability) {
     const given = {};
     for (const step of capability.steps || []) if (step.unverified) given[step.id] = UNKNOWN;
@@ -136,7 +136,7 @@ export async function verdictOf(service, results, capability, lookup, extra = {}
   const allClientBlocked = results.length > 0 && results.every((r) => r.outcome !== "ok" && r.hint === "client_blocked");
   let d = null;
   if (results.length && !allClientBlocked && browserOutcome(planes).outcome === "fail") d = await lookup(results[0].host);
-  return serviceVerdict({ planes, r: null, d, snapshotAgeDays: null, geoRestricted, regionRejected, udpBlocked, altPortsBlocked });
+  return serviceVerdict({ planes, r: null, d, snapshotAgeDays: null, geoRestricted, regionRejected, udpBlocked, altPortsBlocked, wsBlocked });
 }
 
 /**
@@ -277,16 +277,23 @@ export function createEngine({ registry, ctx = {}, controls = DEFAULT_CONTROLS, 
           && udpResult
           && (udpResult.outcome === "fail" || udpResult.outcome === "timeout"),
         );
+        const wsBlocked = Boolean(
+          service.needs_alt_ports === true
+          && outcome === "ok"
+          && wsResult
+          && (wsResult.outcome === "fail" || wsResult.outcome === "timeout"),
+        );
         const verdict = await verdictOf(
           service,
           results,
           capabilityByService.get(service.id),
           lookup,
-          { regionRejected, udpBlocked, altPortsBlocked },
+          { regionRejected, udpBlocked, altPortsBlocked, wsBlocked },
         );
         const planes = [...results];
         if (altPortsBlocked) planes.push(altPortsResult);
         if (udpBlocked) planes.push(udpResult);
+        if (wsBlocked) planes.push(wsResult);
         return { ...verdict, planes };
       };
 

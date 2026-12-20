@@ -31,6 +31,7 @@ export const REASONS = [
   "provider_rejects",
   "udp_blocked",
   "alt_ports_blocked",
+  "ws_blocked",
 ];
 
 /**
@@ -172,8 +173,8 @@ function makeVerdict(verdict, reason, confidence, excluded = false) {
  *     Object with ``planes`` (plane name to ProbeResult list), ``r`` (runner
  *     snapshot entry or null), ``d`` (DohResult, list of them, or null),
  *     ``snapshotAgeDays``, ``geoRestricted`` (country code or null),
- *     ``regionRejected`` (boolean), ``udpBlocked`` (boolean) and
- *     ``altPortsBlocked`` (boolean).
+ *     ``regionRejected`` (boolean), ``udpBlocked`` (boolean),
+ *     ``altPortsBlocked`` (boolean) and ``wsBlocked`` (boolean).
  *
  * Returns
  * -------
@@ -189,6 +190,7 @@ export function serviceVerdict(input) {
     regionRejected = false,
     udpBlocked = false,
     altPortsBlocked = false,
+    wsBlocked = false,
   } = input || {};
   const browser = browserOutcome(planes);
   const runner = runnerReference(r, snapshotAgeDays, geoRestricted);
@@ -203,6 +205,7 @@ export function serviceVerdict(input) {
   if (browser.outcome === "ok") {
     if (altPortsBlocked === true) return makeVerdict("partial", "alt_ports_blocked", "high");
     if (udpBlocked === true) return makeVerdict("partial", "udp_blocked", "high");
+    if (wsBlocked === true) return makeVerdict("partial", "ws_blocked", "high");
     return makeVerdict("ok", runner === "fail" ? "runner_blocked" : "reachable", "high");
   }
 

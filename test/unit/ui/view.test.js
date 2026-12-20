@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
-  VERDICT_LOOK, applyEvent, band, cardLabel, countryFlag, createResults, deserializeResults, formatLocation,
+  LABEL_LOOK, VERDICT_LOOK, applyEvent, band, cardLabel, categoryMetrics, countryFlag, createResults, deserializeResults, formatLocation,
   hasClientBlocked, isHost, joinNames, monogram, parseHosts, serializeResults, servicesOf, sortPlanes,
   summarize, summaryKey,
 } from "../../../src/ui/view.js";
@@ -90,10 +90,53 @@ describe("results model", () => {
     expect(joinNames(["A", "B"], "vi", more)).toBe("A và B");
   });
 
-  it("places the interval band in whole percent", () => {
-    expect(band(null)).toEqual({ lo: 0, hi: 100, mark: null });
-    expect(band({ n: 0, k: 0, lo: 0, hi: 1 })).toEqual({ lo: 0, hi: 100, mark: null });
-    expect(band({ n: 4, k: 3, lo: 0.412, hi: 0.957 })).toEqual({ lo: 41, hi: 96, mark: 75 });
+  it("computes exact 3-tier category metrics from services with state fallback", () => {
+    const results = createResults(["open", "partial", "edge25", "edge20", "blocked", "fallback", "empty", "unknownOnly"], 10);
+    const v = (verdict) => ({ verdict });
+    applyEvent(results, { type: "service", service: "a", category: "open", planes: [], verdict: v("ok") });
+    applyEvent(results, { type: "service", service: "b", category: "open", planes: [], verdict: v("likely_ok") });
+    applyEvent(results, { type: "service", service: "c", category: "open", planes: [], verdict: v("unknown") });
+    expect(categoryMetrics(results, "open")).toEqual({ ok: 2, total: 2, pct: 100, label: "all_connected" });
+
+    applyEvent(results, { type: "service", service: "d", category: "partial", planes: [], verdict: v("ok") });
+    applyEvent(results, { type: "service", service: "e", category: "partial", planes: [], verdict: v("partial") });
+    applyEvent(results, { type: "service", service: "f", category: "partial", planes: [], verdict: v("provider_rejects") });
+    expect(categoryMetrics(results, "partial")).toEqual({ ok: 1, total: 3, pct: 33, label: "partial_connected" });
+
+    applyEvent(results, { type: "service", service: "g", category: "edge25", planes: [], verdict: v("ok") });
+    applyEvent(results, { type: "service", service: "h", category: "edge25", planes: [], verdict: v("blocked") });
+    applyEvent(results, { type: "service", service: "i", category: "edge25", planes: [], verdict: v("blocked") });
+    applyEvent(results, { type: "service", service: "j", category: "edge25", planes: [], verdict: v("blocked") });
+    expect(categoryMetrics(results, "edge25")).toEqual({ ok: 1, total: 4, pct: 25, label: "partial_connected" });
+
+    applyEvent(results, { type: "service", service: "k", category: "edge20", planes: [], verdict: v("ok") });
+    for (let i = 0; i < 4; i += 1) {
+      applyEvent(results, { type: "service", service: `e${i}`, category: "edge20", planes: [], verdict: v("blocked") });
+    }
+    expect(categoryMetrics(results, "edge20")).toEqual({ ok: 1, total: 5, pct: 20, label: "mostly_blocked" });
+
+    applyEvent(results, { type: "service", service: "m", category: "blocked", planes: [], verdict: v("blocked") });
+    expect(categoryMetrics(results, "blocked")).toEqual({ ok: 0, total: 1, pct: 0, label: "mostly_blocked" });
+
+    applyEvent(results, { type: "category", state: state("fallback", 1, 4, "mixed") });
+    expect(categoryMetrics(results, "fallback")).toEqual({ ok: 3, total: 4, pct: 75, label: "partial_connected" });
+
+    expect(categoryMetrics(results, "empty")).toEqual({ ok: 0, total: 0, pct: null, label: "waiting" });
+    applyEvent(results, { type: "category", state: state("unknownOnly", 0, 2, "insufficient", false) });
+    applyEvent(results, { type: "service", service: "u", category: "unknownOnly", planes: [], verdict: v("unknown") });
+    expect(categoryMetrics(results, "unknownOnly")).toEqual({ ok: 0, total: 0, pct: null, label: "checking" });
+
+    expect(LABEL_LOOK.all_connected).toEqual({ icon: "ok", tone: "ok" });
+    expect(LABEL_LOOK.partial_connected).toEqual({ icon: "partial", tone: "partial" });
+  });
+
+  it("places the connected percentage bar in whole percent", () => {
+    expect(band(null)).toEqual({ lo: 0, hi: 0, mark: null });
+    expect(band({ n: 0, k: 0, lo: 0, hi: 1 })).toEqual({ lo: 0, hi: 0, mark: null });
+    expect(band({ n: 4, k: 3, lo: 0.412, hi: 0.957 })).toEqual({ lo: 0, hi: 25, mark: null });
+    expect(band({ n: 4, k: 3, lo: 0.412, hi: 0.957 }, { ok: 3, total: 4, pct: 75, label: "partial_connected" }))
+      .toEqual({ lo: 0, hi: 75, mark: null });
+    expect(band(null, { ok: 0, total: 0, pct: null, label: "waiting" })).toEqual({ lo: 0, hi: 0, mark: null });
   });
 
   it("gives each verdict and the untested state a look", () => {

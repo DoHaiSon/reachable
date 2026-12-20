@@ -198,11 +198,12 @@ describe("client_blocked verdicts", () => {
   });
 });
 
-describe("regionRejected, altPortsBlocked and udpBlocked verdicts", () => {
-  it("lists provider_rejects, udp_blocked and alt_ports_blocked in REASONS", () => {
+describe("regionRejected, altPortsBlocked, udpBlocked and wsBlocked verdicts", () => {
+  it("lists provider_rejects, udp_blocked, alt_ports_blocked and ws_blocked in REASONS", () => {
     expect(REASONS).toContain("provider_rejects");
     expect(REASONS).toContain("udp_blocked");
     expect(REASONS).toContain("alt_ports_blocked");
+    expect(REASONS).toContain("ws_blocked");
   });
 
   it("returns provider_rejects when ok or partial and regionRejected is true", () => {
@@ -217,7 +218,7 @@ describe("regionRejected, altPortsBlocked and udpBlocked verdicts", () => {
     };
     expect(serviceVerdict({ planes: clientPartial, regionRejected: true }))
       .toEqual({ verdict: "provider_rejects", reason: "provider_rejects", excluded: false, confidence: "high" });
-    expect(serviceVerdict({ planes: OK, regionRejected: true, udpBlocked: true, altPortsBlocked: true }))
+    expect(serviceVerdict({ planes: OK, regionRejected: true, udpBlocked: true, altPortsBlocked: true, wsBlocked: true }))
       .toEqual({ verdict: "provider_rejects", reason: "provider_rejects", excluded: false, confidence: "high" });
   });
 
@@ -226,19 +227,28 @@ describe("regionRejected, altPortsBlocked and udpBlocked verdicts", () => {
       .toEqual({ verdict: "blocked", reason: "blocked_here", excluded: false, confidence: "high" });
   });
 
-  it("returns partial alt_ports_blocked before udp_blocked when browser is ok", () => {
+  it("returns partial alt_ports_blocked before udp_blocked and ws_blocked when browser is ok", () => {
     expect(serviceVerdict({ planes: OK, altPortsBlocked: true }))
       .toEqual({ verdict: "partial", reason: "alt_ports_blocked", excluded: false, confidence: "high" });
-    expect(serviceVerdict({ planes: OK, altPortsBlocked: true, udpBlocked: true }))
+    expect(serviceVerdict({ planes: OK, altPortsBlocked: true, udpBlocked: true, wsBlocked: true }))
       .toEqual({ verdict: "partial", reason: "alt_ports_blocked", excluded: false, confidence: "high" });
     expect(serviceVerdict({ planes: FAIL, altPortsBlocked: true }))
       .toEqual({ verdict: "blocked", reason: "blocked_no_reference", excluded: false, confidence: "low" });
   });
 
-  it("returns partial udp_blocked when browser is ok and udpBlocked is true", () => {
+  it("returns partial udp_blocked before ws_blocked when browser is ok", () => {
     expect(serviceVerdict({ planes: OK, udpBlocked: true }))
       .toEqual({ verdict: "partial", reason: "udp_blocked", excluded: false, confidence: "high" });
+    expect(serviceVerdict({ planes: OK, udpBlocked: true, wsBlocked: true }))
+      .toEqual({ verdict: "partial", reason: "udp_blocked", excluded: false, confidence: "high" });
     expect(serviceVerdict({ planes: FAIL, udpBlocked: true }))
+      .toEqual({ verdict: "blocked", reason: "blocked_no_reference", excluded: false, confidence: "low" });
+  });
+
+  it("returns partial ws_blocked when browser is ok and wsBlocked is true", () => {
+    expect(serviceVerdict({ planes: OK, wsBlocked: true }))
+      .toEqual({ verdict: "partial", reason: "ws_blocked", excluded: false, confidence: "high" });
+    expect(serviceVerdict({ planes: FAIL, wsBlocked: true }))
       .toEqual({ verdict: "blocked", reason: "blocked_no_reference", excluded: false, confidence: "low" });
   });
 });

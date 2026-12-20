@@ -485,22 +485,22 @@ describe("probeUdp", () => {
 });
 
 describe("probeAltPorts", () => {
-  it("exports Cloudflare 8443 and 2053 favicon URLs", () => {
+  it("exports Cloudflare 2053 and 2096 favicon URLs", () => {
     expect(ALT_PORT_URLS).toEqual([
-      "https://www.cloudflare.com:8443/favicon.ico",
       "https://www.cloudflare.com:2053/favicon.ico",
+      "https://www.cloudflare.com:2096/favicon.ico",
     ]);
   });
 
   it("passes as soon as one non-443 port answers and cancels pending siblings", async () => {
-    const urls = ["https://a.test:8443/favicon.ico", "https://b.test:2053/favicon.ico"];
+    const urls = ["https://a.test:2053/favicon.ico", "https://b.test:2096/favicon.ico"];
     const fetchImpl = (url, init) => new Promise((resolve, reject) => {
       init.signal.addEventListener("abort", () => reject(new DOMException("aborted", "AbortError")), { once: true });
       if (url === urls[0]) setTimeout(() => resolve({ ok: false, status: 0, type: "opaque" }), 60);
     });
     const result = await settle(probeAltPorts({ fetchImpl, now, timeoutMs: 3000, altPortUrls: urls }), 200);
     expect(result).toMatchObject({
-      host: "ports:8443,2053",
+      host: "ports:2053,2096",
       plane: "realtime",
       type: "alt_ports",
       outcome: "ok",
@@ -509,8 +509,8 @@ describe("probeAltPorts", () => {
       hint: null,
     });
     expect(result.ports).toEqual([
-      { url: urls[0], port: 8443, outcome: "ok", t_ms: 60 },
-      { url: urls[1], port: 2053, outcome: "timeout", t_ms: 60 },
+      { url: urls[0], port: 2053, outcome: "ok", t_ms: 60 },
+      { url: urls[1], port: 2096, outcome: "timeout", t_ms: 60 },
     ]);
   });
 
@@ -523,7 +523,7 @@ describe("probeAltPorts", () => {
     });
     const result = await settle(probeAltPorts({ fetchImpl, now, timeoutMs: 3000 }), 1000);
     expect(result).toMatchObject({
-      host: "ports:8443,2053",
+      host: "ports:2053,2096",
       plane: "realtime",
       type: "alt_ports",
       outcome: "ok",
@@ -538,7 +538,7 @@ describe("probeAltPorts", () => {
     const fetchImpl = fakeFetch([{ delay: 25, ok: false }, { delay: 45, ok: false }]);
     const result = await settle(probeAltPorts({ fetchImpl, now, timeoutMs: 3000 }), 1000);
     expect(result).toMatchObject({
-      host: "ports:8443,2053",
+      host: "ports:2053,2096",
       plane: "realtime",
       type: "alt_ports",
       outcome: "fail",
@@ -546,7 +546,7 @@ describe("probeAltPorts", () => {
       attempt: 2,
       hint: "fast_fail",
     });
-    expect(result.ports.map((p) => [p.port, p.outcome])).toEqual([[8443, "fail"], [2053, "fail"]]);
+    expect(result.ports.map((p) => [p.port, p.outcome])).toEqual([[2053, "fail"], [2096, "fail"]]);
     expect(fetchImpl.calls[0].init).toMatchObject({ method: "GET", mode: "no-cors" });
     expect(fetchImpl.calls.map((c) => new URL(c.url).pathname)).toEqual([
       "/favicon.ico", "/favicon.ico", "/robots.txt", "/robots.txt",

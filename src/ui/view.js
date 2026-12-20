@@ -17,6 +17,8 @@ export const VERDICT_LOOK = {
 
 /** Look of each category label. */
 export const LABEL_LOOK = {
+  all_connected: { icon: "ok", tone: "ok" },
+  partial_connected: { icon: "partial", tone: "partial" },
   mostly_blocked: { icon: "blocked", tone: "blocked" },
   mostly_open: { icon: "ok", tone: "ok" },
   mixed: { icon: "partial", tone: "partial" },
@@ -227,6 +229,50 @@ export function cardLabel(state) {
 }
 
 /**
+ * Connected percentage and display label for one category.
+ *
+ * Parameters
+ * ----------
+ * results
+ *     Results object created by ``createResults``, or null.
+ * categoryId
+ *     Category id to summarize.
+ *
+ * Returns
+ * -------
+ * Object with ``ok``, ``total``, ``pct`` (0 to 100 rounded, or null before
+ * any decided result) and ``label`` (``"all_connected"``,
+ * ``"partial_connected"``, ``"mostly_blocked"``, ``"checking"`` or
+ * ``"waiting"``).
+ */
+export function categoryMetrics(results, categoryId) {
+  const state = results?.categories?.get(categoryId) || null;
+  let hasEntries = false;
+  let ok = 0;
+  let total = 0;
+  if (results?.services) {
+    for (const entry of results.services.values()) {
+      if (entry.category !== categoryId) continue;
+      hasEntries = true;
+      const verdict = entry.verdict?.verdict;
+      if (verdict === "unknown") continue;
+      total += 1;
+      if (verdict === "ok" || verdict === "likely_ok") ok += 1;
+    }
+  }
+  if (!hasEntries && state && state.n > 0) {
+    total = state.n;
+    ok = Math.max(0, state.n - state.k);
+  }
+  if (total === 0) {
+    return { ok: 0, total: 0, pct: null, label: state?.n > 0 ? "checking" : "waiting" };
+  }
+  const pct = Math.round((ok / total) * 100);
+  const label = ok === total ? "all_connected" : pct >= 25 ? "partial_connected" : "mostly_blocked";
+  return { ok, total, pct, label };
+}
+
+/**
  * Sort the categories of a run for the summary.
  *
  * Parameters
@@ -312,21 +358,23 @@ export function joinNames(names, lang, more, max = 3) {
 }
 
 /**
- * Positions of the interval band, in percent of the track.
+ * Positions of the connected percentage bar, in percent of the track.
  *
  * Parameters
  * ----------
  * state
  *     CategoryState, or null.
+ * metrics
+ *     Output of ``categoryMetrics``, or null.
  *
  * Returns
  * -------
- * Object with lo and hi (percent, whole numbers) and mark (k / n in percent, or null before any result).
+ * Object with lo (0), hi (connected percent, whole number) and mark (null).
  */
-export function band(state) {
-  if (!state) return { lo: 0, hi: 100, mark: null };
-  const pct = (x) => Math.round(Math.min(1, Math.max(0, x)) * 100);
-  return { lo: pct(state.lo), hi: pct(state.hi), mark: state.n > 0 ? pct(state.k / state.n) : null };
+export function band(state, metrics = null) {
+  if (metrics && metrics.pct !== null) return { lo: 0, hi: metrics.pct, mark: null };
+  if (state && state.n > 0) return { lo: 0, hi: Math.round((Math.max(0, state.n - state.k) / state.n) * 100), mark: null };
+  return { lo: 0, hi: 0, mark: null };
 }
 
 /**

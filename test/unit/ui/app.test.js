@@ -113,7 +113,7 @@ describe("check page", () => {
       timers.step(6);
       expect(app.results().checked).toBe(5);
       expect($(".progress-text").textContent).toMatch(/^5 of \d+ checked$/);
-      expect($$(".cat-card").some((c) => c.dataset.label === "checking")).toBe(true);
+      expect($$(".cat-card").some((c) => ["all_connected", "partial_connected", "mostly_blocked"].includes(c.dataset.label))).toBe(true);
       timers.flush();
       // Full mode checks every service in the sample registry and triggers splash fade-out immediately on end.
       expect(app.results().checked).toBe(sampleRegistry().services.length);
@@ -125,7 +125,10 @@ describe("check page", () => {
       const games = $('.cat-card[data-cat="games"]');
       expect(games.dataset.label).toBe("mostly_blocked");
       expect(games.querySelector(".badge").textContent).toBe("Mostly blocked");
-      expect(games.querySelector(".band").getAttribute("aria-label")).toMatch(/^Blocked share \d+% to \d+%$/);
+      expect(games.querySelector(".band").getAttribute("aria-label")).toMatch(/^\d+% connected$/);
+      expect(games.querySelector(".cat-count").textContent).toMatch(/^\d+\/\d+ connected$/);
+      expect(games.querySelector(".band").dataset.mark).toBe("none");
+      expect(games.querySelector(".cat-few")).toBeNull();
       expect($(".summary-line").textContent).toMatch(/^\d+ of \d+ services reachable, \d+ blocked$/);
       expect($(".summary-stats .badge")).not.toBeNull();
       expect($(".results").dataset.phase).toBe("done");
@@ -400,18 +403,58 @@ describe("check page", () => {
     expect(demo.$("[data-demo]").textContent).toContain("Demo data");
   });
 
-  it("notes few services on a low confidence card and hides the grid when offline", () => {
+  it("shows connected labels without .cat-few on cards, updates on service events, and hides the grid when offline", () => {
     let listener;
     const engine = {
       registry: sampleRegistry(),
-      plan: () => ({ categories: ["search"], services: 1 }),
+      plan: () => ({ categories: ["search"], services: 2 }),
       start: (o, l) => { listener = l; return { stop() {} }; },
     };
     const html = pageHtml();
     document.documentElement.innerHTML = html.slice(html.indexOf("<head>"), html.lastIndexOf("</body>") + "</body>".length);
-    mountApp(document, document.querySelector('[data-section="services"]'), { engine });
+    const app = mountApp(document, document.querySelector('[data-section="services"]'), { engine });
     listener({ type: "category", state: { id: "search", n: 4, k: 0, lo: 0.01, hi: 0.45, label: "mostly_open", confidence: "low", done: true } });
-    expect(document.querySelector('.cat-card[data-cat="search"] .cat-few').textContent).toBe("Few services");
+    const card = document.querySelector('.cat-card[data-cat="search"]');
+    expect(card.dataset.label).toBe("all_connected");
+    expect(card.dataset.tone).toBe("ok");
+    expect(card.querySelector(".badge").textContent).toBe("Connected");
+    expect(card.querySelector(".cat-count").textContent).toBe("4/4 connected");
+    expect(card.querySelector(".band").getAttribute("aria-label")).toBe("100% connected");
+    expect(card.querySelector(".cat-few")).toBeNull();
+
+    listener({
+      type: "service",
+      service: "google",
+      category: "search",
+      planes: [],
+      verdict: { verdict: "ok", reason: "reachable", excluded: false, confidence: "high" },
+    });
+    listener({
+      type: "service",
+      service: "bing",
+      category: "search",
+      planes: [],
+      verdict: { verdict: "blocked", reason: "blocked_here", excluded: false, confidence: "high" },
+    });
+    expect(card.dataset.label).toBe("partial_connected");
+    expect(card.dataset.tone).toBe("partial");
+    expect(card.querySelector(".badge").textContent).toBe("Partial");
+    expect(card.querySelector(".cat-count").textContent).toBe("1/2 connected");
+    expect(card.querySelector(".band").style.getPropertyValue("--hi")).toBe("50%");
+
+    app.openCategory("search");
+    expect(app.panel.querySelector(".panel-sub .badge").textContent).toBe("Partial");
+    expect(app.panel.querySelector(".panel-sub .cat-count").textContent).toBe("1/2 connected");
+
+    listener({
+      type: "service",
+      service: "custom:example.com",
+      category: "custom",
+      planes: [],
+      verdict: { verdict: "ok", reason: "reachable", excluded: false, confidence: "high" },
+    });
+    expect(document.querySelector('.cat-card[data-cat="custom"]')).toBeNull();
+
     listener({ type: "end", stopped: false, offline: true });
     expect(document.querySelector(".summary-line").textContent).toContain("No connection");
     expect(document.querySelector(".cat-grid").hidden).toBe(true);

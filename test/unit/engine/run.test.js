@@ -408,7 +408,7 @@ describe("simulated networks", () => {
     });
     const altBlockedFetch = network((host, url) => {
       const port = new URL(url).port;
-      if (port === "8443" || port === "2053") return "fail";
+      if (port === "2053" || port === "2096") return "fail";
       if (host === "echo.websocket.org") return "fail";
       return "ok";
     });
@@ -437,8 +437,35 @@ describe("simulated networks", () => {
       excluded: false,
       confidence: "high",
     });
-    expect(res.services.screenconnect.planes.map((p) => p.type)).toEqual(["https", "alt_ports", "stun"]);
+    expect(res.services.screenconnect.planes.map((p) => p.type)).toEqual(["https", "alt_ports", "stun", "ws"]);
     expect(res.services.portal.verdict).toMatchObject({ verdict: "ok", reason: "reachable" });
+
+    const OkPeer = fakePeerConnection({
+      "stun:stun.l.google.com:19302": { srflxAt: 5 },
+      "stun:stun.cloudflare.com:3478": {},
+    });
+    const wsOnlyBlockedFetch = network((host) => (host === "echo.websocket.org" ? "fail" : "ok"));
+    const wsRes = await runEngine(
+      () => "ok",
+      { mode: "full", categories: ["remote"] },
+      {
+        registry: miniRegistry,
+        ctx: {
+          fetchImpl: wsOnlyBlockedFetch,
+          WebSocketImpl: wsOnlyBlockedFetch.WebSocket,
+          RTCPeerConnectionImpl: OkPeer,
+          sleep: () => Promise.resolve(),
+        },
+      },
+    );
+    expect(wsRes.services.screenconnect.verdict).toEqual({
+      verdict: "partial",
+      reason: "ws_blocked",
+      excluded: false,
+      confidence: "high",
+    });
+    expect(wsRes.services.screenconnect.planes.map((p) => p.type)).toEqual(["https", "ws"]);
+    expect(wsRes.services.portal.verdict).toMatchObject({ verdict: "ok", reason: "reachable" });
   });
 
   it("reports provider_rejects from userCountry policy and live AI region probes", async () => {

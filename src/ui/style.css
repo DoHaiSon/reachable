@@ -1242,9 +1242,10 @@ html[data-cached-run] #splash { display: none; }
 .cat-name { font-weight: 650; font-size: 0.9375rem; line-height: 1.25; min-width: 0; overflow-wrap: break-word; }
 .badge-slot { display: flex; max-width: 100%; }
 .band { position: relative; width: 100%; height: 8px; margin-top: auto; border-radius: 999px; background: var(--border); }
+.cat-card[data-tone="blocked"] .band { background: color-mix(in srgb, var(--blocked) 20%, var(--border)); }
 .band-range {
   position: absolute; inset-block: 0; inset-inline-start: var(--lo, 0%); inline-size: calc(var(--hi, 100%) - var(--lo, 0%));
-  border-radius: 999px; background: var(--tone); opacity: 0.4;
+  border-radius: 999px; background: var(--tone); opacity: 0.85;
   transition: inset-inline-start 0.4s ease, inline-size 0.4s ease;
 }
 .band-mark {
