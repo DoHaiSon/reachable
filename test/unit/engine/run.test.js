@@ -232,8 +232,36 @@ describe("simulated networks", () => {
     expect(states.games.label).toBe("mostly_blocked");
     expect(states.dev.label).toBe("mostly_open");
     const game = Object.values(services).find((e) => e.category === "games");
-    expect(game.planes[0]).toMatchObject({ outcome: "timeout", hint: "silent_drop", attempt: 1 });
+    expect(game.planes[0]).toMatchObject({ outcome: "timeout", hint: "silent_drop", attempt: 2 });
     expectNoFalseBlock(services, failed);
+  });
+
+  it("caps HTTPS timeout retries at six services per run", async () => {
+    const miniRegistry = {
+      categories: [{ id: "slow", order: 0 }],
+      services: Array.from({ length: 8 }, (_, idx) => ({
+        id: `s${idx}`,
+        name: `Slow ${idx}`,
+        category: "slow",
+        owner: `o${idx}`,
+        popularity_rank: idx + 1,
+      })),
+      hosts: Array.from({ length: 8 }, (_, idx) => ({
+        host: `s${idx}.example`,
+        service: `s${idx}`,
+        plane: "web",
+        role: "primary",
+      })),
+      capabilities: [],
+    };
+    const { services } = await runEngine(
+      (host) => (host.endsWith(".example") ? "hang" : "ok"),
+      { mode: "full", categories: ["slow"] },
+      { registry: miniRegistry, runOptions: { maxConcurrency: 1 } },
+    );
+    const attempts = Object.values(services).map((e) => e.planes[0].attempt);
+    expect(attempts.filter((a) => a === 2)).toHaveLength(6);
+    expect(attempts.filter((a) => a === 1)).toHaveLength(2);
   });
 
   it("DoH blocked: blocked services keep their verdict, open ones stay open", async () => {

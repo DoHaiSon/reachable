@@ -8,13 +8,14 @@ describe("timing defaults", () => {
 });
 
 describe("timeoutFor", () => {
-  it("is 3 s on a fast network", () => {
+  it("is 5 s on a fast network", () => {
     expect(timeoutFor(40)).toBe(MIN_TIMEOUT_MS);
-    expect(timeoutFor(500)).toBe(3000);
+    expect(timeoutFor(500)).toBe(5000);
+    expect(timeoutFor(833)).toBe(5000);
   });
 
   it("is six times R0 in the middle", () => {
-    expect(timeoutFor(600)).toBe(3600);
+    expect(timeoutFor(900)).toBe(5400);
     expect(timeoutFor(1500)).toBe(9000);
   });
 

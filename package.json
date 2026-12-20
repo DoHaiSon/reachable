@@ -20,7 +20,8 @@
     "preview": "vite preview",
     "test": "vitest run",
     "test:e2e": "playwright test",
-    "verify:live": "node tools/verify_live.mjs"
+    "verify:live": "node tools/verify_live.mjs",
+    "check:hosts": "node tools/check_hosts.mjs"
   },
   "devDependencies": {
     "@playwright/test": "1.66.0",

@@ -65,7 +65,7 @@ services:
   - {id: signal, name: Signal, category: messaging, popularity_rank: 4, homepage: "https://signal.org/",
      hosts: [{host: signal.org, plane: web, sample_ok: true}, {host: updates.signal.org, plane: data, path: /, note: "chat.signal.org uses Signal's private CA", sample_ok: true}]}
   - {id: wechat, name: WeChat, category: messaging, owner: tencent, popularity_rank: 5, homepage: "https://www.wechat.com/",
-     hosts: [{host: www.wechat.com, plane: web, sample_ok: true}, {host: web.wechat.com, plane: web, sample_ok: true}]}
+     hosts: [{host: www.wechat.com, plane: web, sample_ok: true}, {host: res.wx.qq.com, plane: data, sample_ok: true}]}
   - {id: line, name: LINE, category: messaging, popularity_rank: 6, homepage: "https://line.me/",
      hosts: [{host: line.me, plane: web, sample_ok: true}]}
   - {id: messenger, name: Messenger, category: messaging, owner: meta, popularity_rank: 7, homepage: "https://www.messenger.com/",
@@ -167,7 +167,7 @@ services:
   - {id: xbox, name: Xbox, category: games, owner: microsoft, popularity_rank: 3, homepage: "https://www.xbox.com/",
      hosts: [{host: www.xbox.com, plane: web, sample_ok: true}]}
   - {id: epicgames, name: Epic Games and Fortnite, category: games, popularity_rank: 4, homepage: "https://www.epicgames.com/",
-     hosts: [{host: www.epicgames.com, plane: web, sample_ok: true}, {host: store.epicgames.com, plane: web, sample_ok: true}]}
+     hosts: [{host: static-assets-prod.epicgames.com, plane: web, sample_ok: true}, {host: cdn1.epicgames.com, plane: data, sample_ok: true}]}
   - {id: steam, name: Steam, category: games, owner: valve, popularity_rank: 5, homepage: "https://store.steampowered.com/",
      hosts: [{host: store.steampowered.com, plane: web, sample_ok: true}, {host: steamcommunity.com, plane: web, sample_ok: true}, {host: api.steampowered.com, plane: api, sample_ok: true}]}
   - {id: ea, name: EA and FC, category: games, popularity_rank: 6, homepage: "https://www.ea.com/",
@@ -394,7 +394,7 @@ services:
   - {id: coursera, name: Coursera, category: meetings, popularity_rank: 5, homepage: "https://www.coursera.org/",
      hosts: [{host: www.coursera.org, plane: web, sample_ok: true}]}
   - {id: udemy, name: Udemy, category: meetings, popularity_rank: 6, homepage: "https://www.udemy.com/",
-     hosts: [{host: www.udemy.com, plane: web, path: /api-2.0/, sample_ok: true}]}
+     hosts: [{host: frontends.udemycdn.com, plane: web, sample_ok: true}, {host: img-c.udemycdn.com, plane: data, sample_ok: true}]}
   - {id: duolingo, name: Duolingo, category: meetings, popularity_rank: 7, homepage: "https://www.duolingo.com/",
      hosts: [{host: www.duolingo.com, plane: web, sample_ok: true}]}
   - {id: khanacademy, name: Khan Academy, category: meetings, popularity_rank: 8, homepage: "https://www.khanacademy.org/",

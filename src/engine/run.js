@@ -26,6 +26,8 @@ import { REGION_PROBES, REGION_TIMEOUT_MS, checkRegionRefusal, isRegionBlocked }
 import { createRun } from "./scheduler.js";
 import { browserOutcome, serviceVerdict } from "./verdict.js";
 
+const MAX_TIMEOUT_RETRIES = 6;
+
 /**
  * Probe targets of a list of registry host rows.
  *
@@ -189,6 +191,7 @@ export function createEngine({ registry, ctx = {}, controls = DEFAULT_CONTROLS, 
       let ended = false;
       let run = null;
       let udpResult = null;
+      let timeoutCount = 0;
       const countryPromise = Promise.resolve(options?.userCountry).then(
         (value) => (typeof value === "string" ? value : null),
         () => null,
@@ -230,7 +233,13 @@ export function createEngine({ registry, ctx = {}, controls = DEFAULT_CONTROLS, 
        * A promise of the Verdict with a planes field.
        */
       const probeService = async (service, targets, timeout, r0 = null) => {
-        const results = await Promise.all(targets.map((target) => probeHost(target, { ...probeCtx, timeoutMs: timeout, r0 })));
+        const results = await Promise.all(targets.map((target) => probeHost(target, {
+          ...probeCtx,
+          timeoutMs: timeout,
+          r0,
+          retryTimeout: timeoutCount < MAX_TIMEOUT_RETRIES,
+        })));
+        if (results.some((result) => result.outcome === "timeout")) timeoutCount += 1;
         const planesMap = {};
         for (const result of results) (planesMap[result.plane] ||= []).push(result);
         const outcome = browserOutcome(planesMap).outcome;
