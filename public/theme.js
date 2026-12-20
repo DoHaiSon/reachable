@@ -10,4 +10,13 @@
       document.querySelectorAll('meta[name="theme-color"]').forEach(function (meta) { meta.setAttribute('content', color); });
     }
   } catch (error) { /* storage blocked: follow the device */ }
+  try {
+    var entries = typeof performance !== 'undefined' && performance.getEntriesByType
+      ? performance.getEntriesByType('navigation')
+      : null;
+    var navType = entries && entries.length ? entries[0].type : '';
+    if (navType !== 'reload' && sessionStorage.getItem('reachable.lastRun')) {
+      document.documentElement.setAttribute('data-cached-run', '');
+    }
+  } catch (error) { /* storage blocked: show splash normally */ }
 })();

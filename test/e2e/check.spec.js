@@ -162,3 +162,30 @@ test("touch targets on the check screen are at least 44 px", async ({ page }) =>
     .map(({ name }) => name));
   expect(small).toEqual([]);
 });
+
+test("reuses finished check results across navigation and reruns on Check again", async ({ page }) => {
+  const errors = watchErrors(page);
+  await page.goto("?demo&fake-speed=0.05");
+  await expect(page.locator("#splash")).toBeHidden({ timeout: 25000 });
+  await expect(page.locator('.summary-actions .btn.primary:has-text("Check again")')).toBeVisible({ timeout: 25000 });
+  const summaryText = await page.locator(".summary-line").textContent();
+  await expect(page.locator(".ip-addr")).toHaveText("203.0.113.42");
+
+  await page.goto("how.html");
+  await expect(page.locator("#main h1")).toBeVisible();
+
+  await page.goto("?demo&fake-speed=0.05");
+  await expect(page.locator("#splash")).toBeHidden({ timeout: 1000 });
+  await expect(page.locator(".results")).toHaveAttribute("data-phase", "done");
+  await expect(page.locator('.summary-actions .btn.primary:has-text("Check again")')).toBeVisible();
+  await expect(page.locator(".summary-line")).toHaveText(summaryText);
+  await expect(page.locator(".cat-card")).toHaveCount(18);
+  await expect(page.locator(".ip-addr")).toHaveText("203.0.113.42");
+
+  // Clicking Check again clears the cached run and starts a fresh check.
+  await page.locator('.summary-actions .btn.primary:has-text("Check again")').click();
+  await expect(page.locator(".results")).toHaveAttribute("data-phase", "running");
+  await expect(page.locator(".summary-line")).toHaveText("Checking your network…");
+  await expect(page.locator('.summary-actions .btn.primary:has-text("Check again")')).toBeVisible({ timeout: 25000 });
+  expect(errors).toEqual([]);
+});

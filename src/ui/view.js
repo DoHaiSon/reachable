@@ -105,6 +105,100 @@ export function applyEvent(results, event) {
   return null;
 }
 
+const RESULTS_VERSION = 1;
+
+/**
+ * Convert a results object into a plain JSON-safe snapshot.
+ *
+ * Parameters
+ * ----------
+ * results
+ *     Results object created by ``createResults``.
+ *
+ * Returns
+ * -------
+ * Versioned plain object (``{ v: 1, ... }``) with Maps stored as entry arrays,
+ * or null when ``results`` is invalid.
+ */
+export function serializeResults(results) {
+  if (!results || !(results.categories instanceof Map) || !(results.services instanceof Map)) return null;
+  return {
+    v: RESULTS_VERSION,
+    categories: [...results.categories.entries()],
+    services: [...results.services.entries()],
+    custom: Array.isArray(results.custom) ? [...results.custom] : [],
+    checked: Number.isFinite(results.checked) ? results.checked : 0,
+    total: Number.isFinite(results.total) ? results.total : 0,
+    r0: Number.isFinite(results.r0) ? results.r0 : null,
+    intercepted: Boolean(results.intercepted),
+    udp: typeof results.udp === "string" ? results.udp : null,
+    ended: Boolean(results.ended),
+    stopped: Boolean(results.stopped),
+    offline: Boolean(results.offline),
+  };
+}
+
+/**
+ * Rebuild a results object from a serialized snapshot.
+ *
+ * Parameters
+ * ----------
+ * data
+ *     Parsed snapshot previously produced by ``serializeResults``.
+ *
+ * Returns
+ * -------
+ * Restored results object with ``categories`` and ``services`` Maps, or null
+ * when ``data`` is malformed or has an unsupported version.
+ */
+export function deserializeResults(data) {
+  if (!data || typeof data !== "object" || Array.isArray(data) || data.v !== RESULTS_VERSION) return null;
+  if (!Array.isArray(data.categories) || !Array.isArray(data.services)) return null;
+  if (!Number.isFinite(data.checked) || data.checked < 0 || !Number.isFinite(data.total) || data.total < 0) return null;
+  if (data.custom !== undefined && (!Array.isArray(data.custom) || !data.custom.every((c) => typeof c === "string"))) return null;
+
+  const categories = new Map();
+  for (const pair of data.categories) {
+    if (!Array.isArray(pair) || pair.length !== 2 || typeof pair[0] !== "string") return null;
+    const state = pair[1];
+    if (state !== null && (
+      !state || typeof state !== "object" || Array.isArray(state)
+      || typeof state.label !== "string" || !Object.hasOwn(LABEL_LOOK, state.label)
+      || !Number.isFinite(state.n) || !Number.isFinite(state.k)
+      || !Number.isFinite(state.lo) || !Number.isFinite(state.hi)
+    )) return null;
+    categories.set(pair[0], state ? { ...state } : null);
+  }
+
+  const services = new Map();
+  for (const pair of data.services) {
+    if (!Array.isArray(pair) || pair.length !== 2 || typeof pair[0] !== "string") return null;
+    const entry = pair[1];
+    if (
+      !entry || typeof entry !== "object" || Array.isArray(entry)
+      || typeof entry.category !== "string"
+      || !Array.isArray(entry.planes)
+      || !entry.verdict || typeof entry.verdict !== "object" || Array.isArray(entry.verdict)
+      || typeof entry.verdict.verdict !== "string" || !Object.hasOwn(VERDICT_LOOK, entry.verdict.verdict)
+    ) return null;
+    services.set(pair[0], { ...entry, planes: [...entry.planes], verdict: { ...entry.verdict } });
+  }
+
+  return {
+    categories,
+    services,
+    custom: data.custom ? [...data.custom] : [],
+    checked: data.checked,
+    total: data.total,
+    r0: Number.isFinite(data.r0) ? data.r0 : null,
+    intercepted: Boolean(data.intercepted),
+    udp: typeof data.udp === "string" ? data.udp : null,
+    ended: Boolean(data.ended),
+    stopped: Boolean(data.stopped),
+    offline: Boolean(data.offline),
+  };
+}
+
 /**
  * Display state of a category card.
  *
