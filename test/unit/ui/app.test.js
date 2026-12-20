@@ -89,16 +89,25 @@ describe("check page", () => {
     expect($('.cat-card[data-cat="games"] .cat-icon use').getAttribute("href")).toBe("#i-cat_games");
     expect($$(".cat-card").every((c) => c.dataset.label === "waiting")).toBe(true);
     expect($(".summary-line").textContent).toBe("Checking your network…");
+    expect($(".loading-stage").hidden).toBe(false);
+    expect($(".loading-stage-worker .stage-worker-svg")).not.toBeNull();
+    expect($(".loading-stage-title").textContent).toBe("Checking your network…");
+    expect($(".summary").hidden).toBe(true);
+    expect($(".cat-grid").hidden).toBe(true);
     expect($(".worker-anim .worker-svg")).not.toBeNull();
     expect($(".results").dataset.phase).toBe("running");
     expect($(".ip-bar").hidden).toBe(true);
     timers.step(6);
     expect(app.results().checked).toBe(5);
+    expect($("#stage-progress-text").textContent).toMatch(/^5 of \d+ checked$/);
     expect($(".progress-text").textContent).toMatch(/^5 of \d+ checked$/);
     expect($$(".cat-card").some((c) => c.dataset.label === "checking")).toBe(true);
     timers.flush();
-    // Full mode checks every service in the sample registry.
+    // Full mode checks every service in the sample registry and reveals results automatically.
     expect(app.results().checked).toBe(sampleRegistry().services.length);
+    expect($(".loading-stage").hidden).toBe(true);
+    expect($(".summary").hidden).toBe(false);
+    expect($(".cat-grid").hidden).toBe(false);
     const games = $('.cat-card[data-cat="games"]');
     expect(games.dataset.label).toBe("mostly_blocked");
     expect(games.querySelector(".badge").textContent).toBe("Mostly blocked");
@@ -108,6 +117,28 @@ describe("check page", () => {
     expect($(".results").dataset.phase).toBe("done");
     expect($(".summary-actions .btn.primary").hidden).toBe(false);
     expect($(".summary-actions .btn.primary").textContent).toBe("Check again");
+  });
+
+  it("lets users click View live results to reveal the updating grid before completion", () => {
+    const { app, timers, $ } = mount();
+    expect($(".loading-stage").hidden).toBe(false);
+    expect($(".summary").hidden).toBe(true);
+    expect($(".cat-grid").hidden).toBe(true);
+    timers.step(4);
+    $(".loading-stage-actions .btn.primary").click();
+    expect(app.results().ended).toBe(false);
+    expect($(".loading-stage").hidden).toBe(true);
+    expect($(".summary").hidden).toBe(false);
+    expect($(".cat-grid").hidden).toBe(false);
+    expect($(".summary-line").textContent).toBe("Checking your network…");
+    timers.flush();
+    expect(app.results().ended).toBe(true);
+    expect($(".summary-actions .btn.primary").hidden).toBe(false);
+    // Check again brings back the loading stage for the new run.
+    $(".summary-actions .btn.primary").click();
+    expect(app.results().ended).toBe(false);
+    expect($(".loading-stage").hidden).toBe(false);
+    expect($(".summary").hidden).toBe(true);
   });
 
   it("supports an optional categories filter for targeted runs", () => {
@@ -198,8 +229,10 @@ describe("check page", () => {
     const { app, timers, $ } = mount({ fetchIpInfo });
     expect(ipCalls).toBe(1);
     timers.step(4);
-    $(".summary-actions .btn:not(.primary)").click();
+    $(".loading-stage-actions .btn:not(.primary)").click();
     expect(app.results().stopped).toBe(true);
+    expect($(".loading-stage").hidden).toBe(true);
+    expect($(".summary").hidden).toBe(false);
     expect($(".stopped-note").hidden).toBe(false);
     await Promise.resolve();
     await Promise.resolve();

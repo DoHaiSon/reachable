@@ -1,5 +1,8 @@
 // English, built into the page. Every other language has the same keys.
+import pagesEn from "./pages-en.js";
+
 export default {
+  ...pagesEn,
   "meta.description": "Check which services your network lets through, right in your browser.",
   "skip": "Skip to content",
   "nav.label": "Pages",
@@ -17,10 +20,13 @@ export default {
   "check.title": "Which services does your network let through?",
   "check.lead": "See which services your network blocks, by category. Everything runs in your browser.",
   "how.title": "How it works",
-  "how.lead": "This page will explain each step and the limits of the check.",
+  "how.lead": "How each probe runs in your browser, what each status means, and the limits of the check.",
   "about.title": "About Reachable",
   "about.lead": "A free, open source tool by Do Hai Son. No account and no server.",
   "loading": "Loading…",
+  "loading.title": "Checking your network…",
+  "loading.sub": "Probing 181 services right from your browser",
+  "loading.skip": "View live results",
   "load.error": "This part did not load. Reload the page to try again.",
   "run.quick": "Quick check",
   "run.quick_note": "About 30 seconds, a sample of each category",

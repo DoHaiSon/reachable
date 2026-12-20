@@ -11,12 +11,13 @@
 import {
   Activity, ArrowLeft, ArrowUp, Ban, BadgeCheck, BookOpen, Check, ChevronDown, CircleCheck, CircleDashed,
   CircleHelp, Clock, Cloud, Code2, Coins, Contrast, Copy, Copyright, CreditCard, ExternalLink, Gamepad2,
-  Github, Globe, GraduationCap, Info, Landmark, Mail, MapPin, MessageCircle, Monitor, Moon, Music, Network,
-  Newspaper, Play, Radar, RotateCcw, Scale, Search, Shield, ShoppingBag, Sparkles, Square, Sun,
-  TriangleAlert, Users, Video, X,
+  Github, Globe, GraduationCap, Info, Landmark, Layers, Lock, Mail, MapPin, MessageCircle, Monitor, Moon, Music,
+  Network, Newspaper, Play, Radar, RotateCcw, Scale, Search, Server, Shield, ShoppingBag, Sparkles, Square,
+  Sun, TriangleAlert, Users, Video, X, Zap,
 } from "lucide";
 import en from "./i18n/en.js";
 import { LANGUAGES, isSupported } from "./i18n/index.js";
+import { aboutContentHtml, heroChipsHtml, howContentHtml } from "./pages-content.js";
 
 export const AUTHOR_NAME = "Do Hai Son";
 export const AUTHOR_URL = "https://dohaison.github.io/";
@@ -36,6 +37,9 @@ export const SECTIONS = { check: ["services"], how: [], about: [] };
 const ICONS = {
   up: ArrowUp, how: BookOpen, chevron: ChevronDown, copyright: Copyright, github: Github, globe: Globe,
   about: Info, system: Monitor, dark: Moon, check: Radar, scale: Scale, light: Sun,
+  blocked: Ban, code: Code2, external: ExternalLink, info: Info, layers: Layers, lock: Lock,
+  ok: CircleCheck, partial: Contrast, radar: Radar, server: Server, shield: Shield,
+  unknown: CircleHelp, zap: Zap,
 };
 
 /** Icons the check page draws at run time, kept as ``<symbol>``s so the browser loads no icon code. */
@@ -252,10 +256,16 @@ export function headerHtml(page) {
  * The inner markup of ``#main``.
  */
 export function mainHtml(page) {
+  const helpers = { text, icon, escapeHtml, AUTHOR_NAME, AUTHOR_URL, REPO_URL, DISCLAIMER_URL };
   const sections = SECTIONS[page].map((name) => `<section class="wrap panel" data-section="${name}" aria-busy="true">`
     + text("p", "loading", 'class="loading" role="status"') + "</section>").join("");
+  if (page === "check") {
+    return `<section class="wrap hero">${text("h1", "check.title", 'class="page-title"')}${heroChipsHtml(helpers)}</section>`
+      + sections;
+  }
+  const content = page === "how" ? howContentHtml(helpers) : page === "about" ? aboutContentHtml(helpers) : "";
   return `<section class="wrap hero">${text("h1", page + ".title", 'class="page-title"')}${text("p", page + ".lead", 'class="page-lead"')}</section>`
-    + sections;
+    + content + sections;
 }
 
 /**

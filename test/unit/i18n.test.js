@@ -72,6 +72,8 @@ describe("translations", () => {
       "stats.ok", "stats.partial", "stats.blocked", "stats.unknown",
       "warn.intercepted", "ip.address", "ip.location", "ip.network",
       "ip.timezone", "ip.ping", "ip.ping_ms", "ip.copy", "ip.copied",
+      "loading.title", "loading.sub", "loading.skip",
+      "chip.browser", "how.steps.title", "about.links.title",
     ]) {
       expect(t(key), key).not.toBe(key);
     }

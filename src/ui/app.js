@@ -172,6 +172,57 @@ function workerIllustration(doc) {
 }
 
 /**
+ * Large animated inline SVG of a person working at a desk with a glowing
+ * laptop, rising coffee steam, and pulsing radar arcs for the Loading Stage.
+ *
+ * Parameters
+ * ----------
+ * doc
+ *     The document.
+ *
+ * Returns
+ * -------
+ * The ``<div class="loading-stage-worker">`` element.
+ */
+function stageWorkerIllustration(doc) {
+  const svg = svgEl(doc, "svg", {
+    class: "stage-worker-svg", viewBox: "0 0 180 140", width: "180", height: "140",
+    "aria-hidden": "true", focusable: "false",
+  },
+    svgEl(doc, "circle", { class: "sw-glow", cx: "118", cy: "76", r: "42" }),
+    svgEl(doc, "path", { class: "sw-wave sw-wave-1", d: "M138 48a12 12 0 0 1 11 11" }),
+    svgEl(doc, "path", { class: "sw-wave sw-wave-2", d: "M141 37a22 22 0 0 1 20 20" }),
+    svgEl(doc, "path", { class: "sw-wave sw-wave-3", d: "M144 26a33 33 0 0 1 30 30" }),
+    svgEl(doc, "circle", { class: "sw-signal-dot", cx: "136", cy: "62", r: "2.8" }),
+    svgEl(doc, "path", { class: "sw-steam sw-steam-1", d: "M29 89c-2.5-4 2.5-8 0-12" }),
+    svgEl(doc, "path", { class: "sw-steam sw-steam-2", d: "M35 87c-2.5-4 2.5-8 0-12" }),
+    svgEl(doc, "line", { class: "sw-desk", x1: "14", y1: "114", x2: "166", y2: "114" }),
+    svgEl(doc, "line", { class: "sw-desk-sub", x1: "32", y1: "122", x2: "148", y2: "122" }),
+    svgEl(doc, "rect", { class: "sw-mug", x: "23", y: "95", width: "16", height: "18", rx: "3" }),
+    svgEl(doc, "path", { class: "sw-mug-handle", d: "M39 99.5h4a3.5 3.5 0 0 1 0 7h-4" }),
+    svgEl(doc, "path", { class: "sw-torso", d: "M46 114c0-20 11-32 25-32s25 12 25 32z" }),
+    svgEl(doc, "path", { class: "sw-collar", d: "M63 83c4 5 12 5 16 0" }),
+    svgEl(doc, "g", { class: "sw-head" },
+      svgEl(doc, "circle", { class: "sw-face", cx: "71", cy: "58", r: "16" }),
+      svgEl(doc, "path", { class: "sw-hair", d: "M55 55c2-14 29-16 32 0-7-5-22-5-32 0z" }),
+      svgEl(doc, "path", { class: "sw-hp-band", d: "M54 57a17 17 0 0 1 34 0" }),
+      svgEl(doc, "rect", { class: "sw-hp-cup", x: "50", y: "54", width: "7", height: "12", rx: "3.5" }),
+      svgEl(doc, "circle", { class: "sw-eye", cx: "74", cy: "59", r: "1.6" }),
+      svgEl(doc, "circle", { class: "sw-eye", cx: "81", cy: "59", r: "1.6" }),
+      svgEl(doc, "path", { class: "sw-smile", d: "M73.5 65c2 2.2 5.5 2.2 7.5 0" }),
+    ),
+    svgEl(doc, "rect", { class: "sw-laptop-base", x: "88", y: "106", width: "52", height: "8", rx: "3" }),
+    svgEl(doc, "circle", { class: "sw-led", cx: "102", cy: "110", r: "1.5" }),
+    svgEl(doc, "path", { class: "sw-laptop-screen", d: "M121 106l12-40a4 4 0 0 1 4-2.8h9a2.5 2.5 0 0 1 2.4 3.2L135.5 106z" }),
+    svgEl(doc, "line", { class: "sw-screen-line sw-screen-line-1", x1: "136", y1: "75", x2: "143", y2: "75" }),
+    svgEl(doc, "line", { class: "sw-screen-line sw-screen-line-2", x1: "132.5", y1: "85", x2: "140.5", y2: "85" }),
+    svgEl(doc, "rect", { class: "sw-hand sw-hand-l", x: "88", y: "98.5", width: "12", height: "7", rx: "3.5" }),
+    svgEl(doc, "rect", { class: "sw-hand sw-hand-r", x: "103", y: "98.5", width: "12", height: "7", rx: "3.5" }),
+  );
+  return el(doc, "div", { class: "loading-stage-worker", "aria-hidden": "true" }, svg);
+}
+
+/**
  * A status badge: icon and text, coloured by tone, so status is never colour alone.
  *
  * Parameters
@@ -373,6 +424,7 @@ export function mountApp(doc, section, { engine, demo = false, categories = unde
   let results = null;
   let run = null;
   let lastMode = "full";
+  let skipLoading = false;
   let panelView = null;
   let ipSeq = 0;
   let ipController = null;
@@ -532,8 +584,18 @@ export function mountApp(doc, section, { engine, demo = false, categories = unde
   const interceptWarn = el(doc, "p", { class: "blocker-warn intercept-warn", role: "status", hidden: true },
     spriteIcon(doc, "warn", 16), bind(el(doc, "span"), "warn.intercepted"));
   const demoNote = demo ? bind(el(doc, "p", { class: "demo-note", "data-demo": "" }), "run.demo") : null;
+  const stageTitle = bind(el(doc, "h3", { class: "loading-stage-title", id: "loading-stage-title" }), "loading.title");
+  const stageSub = bind(el(doc, "p", "loading-stage-sub"), "loading.sub");
+  const stageProgressText = el(doc, "p", { class: "progress-text", id: "stage-progress-text" });
+  const stageProgressFill = el(doc, "span", "progress-fill");
+  const stageProgress = el(doc, "div", { class: "progress loading-stage-progress", role: "progressbar", "aria-valuemin": "0", "aria-labelledby": "stage-progress-text" }, stageProgressFill);
+  const skipButton = el(doc, "button", { type: "button", class: "btn primary" }, bind(el(doc, "span"), "loading.skip"));
+  const stageStopButton = el(doc, "button", { type: "button", class: "btn" }, spriteIcon(doc, "stop", 16), bind(el(doc, "span"), "run.stop"));
+  const loadingStage = el(doc, "div", { class: "card glass loading-stage", role: "region", "aria-labelledby": "loading-stage-title" },
+    stageWorkerIllustration(doc), stageTitle, stageSub, stageProgress, stageProgressText,
+    el(doc, "div", "loading-stage-actions", skipButton, stageStopButton));
   const summaryHead = el(doc, "div", "summary-head",
-    el(doc, "div", "summary-copy", demoNote, summaryLine, summaryStats),
+    el(doc, "div", "summary-copy", summaryLine, summaryStats),
     worker);
   const summaryCard = el(doc, "div", "card summary", summaryHead, progress,
     el(doc, "div", "summary-foot", progressText, el(doc, "div", "summary-actions", stopButton, againButton)),
@@ -541,7 +603,7 @@ export function mountApp(doc, section, { engine, demo = false, categories = unde
   const grid = el(doc, "ul", "cat-grid");
   const gridTitle = bind(el(doc, "h3", "block-title"), "results.grid");
   const resultsBox = el(doc, "div", "results",
-    bind(el(doc, "h2", "visually-hidden"), "results.title"), ipBar, summaryCard, gridTitle, grid);
+    bind(el(doc, "h2", "visually-hidden"), "results.title"), ipBar, demoNote, loadingStage, summaryCard, gridTitle, grid);
   section.replaceChildren(resultsBox);
 
   // Floating progress pill while the summary card is out of view (third glass surface).
@@ -551,7 +613,7 @@ export function mountApp(doc, section, { engine, demo = false, categories = unde
   const pill = el(doc, "div", { class: "run-pill glass", hidden: true }, el(doc, "span", "pill-dot"), pillText, pillStop);
   doc.body.append(pill);
   let summaryVisible = true;
-  const updatePill = () => { pill.hidden = !results || results.ended || summaryVisible; };
+  const updatePill = () => { pill.hidden = !results || results.ended || !skipLoading || summaryVisible; };
   if (typeof win.IntersectionObserver === "function") {
     new win.IntersectionObserver((entries) => {
       summaryVisible = entries[0].isIntersecting;
@@ -559,6 +621,13 @@ export function mountApp(doc, section, { engine, demo = false, categories = unde
     }).observe(summaryCard);
   }
 
+  skipButton.addEventListener("click", () => {
+    skipLoading = true;
+    updateSummary();
+    summaryLine.setAttribute("tabindex", "-1");
+    summaryLine.focus({ preventScroll: true });
+  });
+  stageStopButton.addEventListener("click", () => run?.stop());
   stopButton.addEventListener("click", () => run?.stop());
   pillStop.addEventListener("click", () => run?.stop());
   againButton.addEventListener("click", () => start("full", { focus: true }));
@@ -588,18 +657,26 @@ export function mountApp(doc, section, { engine, demo = false, categories = unde
       lastStatsSig = "";
     }
     bind(progressText, "progress.text", { checked: results.checked, total: results.total });
+    bind(stageProgressText, "progress.text", { checked: results.checked, total: results.total });
     bind(pillText, "progress.text", { checked: results.checked, total: results.total });
+    const doneRatio = results.total ? (results.checked / results.total) : 1;
     progress.setAttribute("aria-valuemax", String(results.total));
     progress.setAttribute("aria-valuenow", String(results.checked));
-    progressFill.style.setProperty("--done", results.total ? (results.checked / results.total) : 1);
+    progressFill.style.setProperty("--done", doneRatio);
+    stageProgress.setAttribute("aria-valuemax", String(results.total));
+    stageProgress.setAttribute("aria-valuenow", String(results.checked));
+    stageProgressFill.style.setProperty("--done", doneRatio);
     const ended = results.ended;
+    const showStage = !ended && !skipLoading;
+    loadingStage.hidden = !showStage;
+    summaryCard.hidden = showStage;
     stopButton.hidden = ended;
     againButton.hidden = !ended;
     stoppedNote.hidden = !results.stopped;
     interceptWarn.hidden = !results.intercepted;
     blockerWarn.hidden = !hasClientBlocked(results);
-    gridTitle.hidden = summary.offline;
-    grid.hidden = summary.offline;
+    gridTitle.hidden = showStage || summary.offline;
+    grid.hidden = showStage || summary.offline;
     resultsBox.dataset.phase = summary.phase;
     updatePill();
   }
@@ -810,6 +887,7 @@ export function mountApp(doc, section, { engine, demo = false, categories = unde
    */
   function start(mode = "full", { focus = false } = {}) {
     lastMode = mode;
+    skipLoading = false;
     const options = categories?.length ? { mode, categories } : { mode };
     const plan = engine.plan(options);
     results = createResults(plan.categories, plan.services);
@@ -818,8 +896,8 @@ export function mountApp(doc, section, { engine, demo = false, categories = unde
     updateSummary();
     refreshIp();
     if (focus) {
-      summaryLine.setAttribute("tabindex", "-1");
-      summaryLine.focus({ preventScroll: true });
+      stageTitle.setAttribute("tabindex", "-1");
+      stageTitle.focus({ preventScroll: true });
       win.scrollTo?.({ top: 0 });
     }
     run = engine.start(options, onEvent);

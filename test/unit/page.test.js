@@ -99,9 +99,10 @@ describe("page shell", () => {
     expect([...document.querySelectorAll('meta[name="theme-color"]')].map((m) => m.getAttribute("content"))).toEqual(["#f2f2f7", "#000000"]);
   });
 
-  it("mounts the ambient Liquid Glass background layer once", () => {
-    expect(document.querySelectorAll(".ambient-bg")).toHaveLength(1);
-    expect(document.querySelectorAll(".ambient-bg .orb")).toHaveLength(3);
+  it("mounts the interactive Liquid Glass canvas background once", () => {
+    expect(document.querySelectorAll("canvas.bg-canvas")).toHaveLength(1);
+    expect(document.querySelector("canvas.bg-canvas").getAttribute("aria-hidden")).toBe("true");
+    expect(document.querySelector(".ambient-bg")).toBeNull();
   });
 });
 
@@ -138,8 +139,18 @@ describe("static shell", () => {
     expect(html).toContain('class="skip-link"');
     expect(html).toContain('data-i18n="nav.check">Check<');
     expect(html).toContain('data-section="services"');
+    expect(html).toContain('class="hero-chips"');
+    expect(html).not.toContain('data-i18n="check.lead"');
     expect(html).toContain('aria-busy="true"');
     expect(html).toContain('tabindex="-1"');
+    const howHtml = renderShell(readFileSync(join(ROOT, "how.html"), "utf8"));
+    expect(howHtml).toContain('class="steps-grid"');
+    expect(howHtml).toContain('class="legend-grid"');
+    expect(howHtml).toContain('class="limits-grid"');
+    const aboutHtml = renderShell(readFileSync(join(ROOT, "about.html"), "utf8"));
+    expect(aboutHtml).toContain('class="highlights-grid"');
+    expect(aboutHtml).toContain('class="card credits-card"');
+    expect(aboutHtml).toContain('class="links-grid"');
   });
 
   it("lists only languages that have a translation", async () => {

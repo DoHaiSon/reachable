@@ -21,6 +21,14 @@
 - Check page UX: auto-starts full check on page load, removed manual custom host input, and added current public IP / location / ISP strip (`src/engine/ipinfo.js`).
 - CI quota: dropped Playwright E2E from PR tests (fast unit + build + Python tools check ~23s); full E2E runs locally and on manual `workflow_dispatch` deploys.
 
+## Phase 3: done
+
+- Interactive ambient background: replaced CSS orb layer with a mouse-reactive HTML5 constellation canvas (`src/bg.js`) visible beneath all Liquid Glass surfaces in light and dark modes.
+- Prominent Loading Stage: added a centered Liquid Glass card with an animated working-person desk SVG (`src/ui/app.js`), live progress bar, "View live results" toggle, and Stop control while probes run in the background.
+- Navigation & info pages: compacted the desktop floating navbar, replaced the check page lead with File Drop-style hero highlight chips, and shipped full bilingual `how.html` and `about.html` content pages.
+- Responsive category modal: upgraded desktop category dialogs to centered Liquid Glass modals with an `auto-fill` multi-column tile grid (1 column on phones, 2 on tablets, 3 on PC) while preserving the mobile bottom sheet layout.
+- Diagnostics & publishing hardening: rich `ipwho.is` IP metadata card, adblocker-safe `client_blocked` verdict, RFC 6761 `.invalid` captive-portal canary, `verify:live` script, icon contrast fixes, and registry/icon publish checks in `build-site.yml`.
+
 ## Next week
 
 - User checks: S4 VPN, S13 on a real phone, S14 GA Realtime.
