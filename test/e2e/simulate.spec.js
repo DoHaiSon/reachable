@@ -142,6 +142,10 @@ test("all open: every category mostly open, IP info and local icons load", async
   await runFull(page);
   await expect(page.locator(".ip-addr")).toHaveText("203.0.113.10");
   await expect(page.locator(".ip-bar")).toContainText("Testville, US");
+  await expect(page.locator(".ip-bar")).toContainText("TestNet");
+  await expect(page.locator(".ip-bar")).toContainText("AS64496");
+  await expect(page.locator(".ip-ping-val")).toHaveText(/^\d+ ms$/);
+  await expect(page.locator(".summary-line")).toHaveText(/^All \d+ checked services are reachable$/);
   for (const id of CATS) await expect(label(page, id)).toHaveAttribute("data-label", "mostly_open");
   // Verify bundled local icons render without broken images.
   await page.locator('.cat-card[data-cat="games"]').click();
@@ -161,6 +165,7 @@ test("games blocked and public DNS blocked: only games mostly blocked", async ({
   const games = hostsOf(["games"]);
   const failed = await simulate(page, (host) => (games.has(host) || DOH.has(host) ? "fail" : "ok"));
   await runFull(page);
+  await expect(page.locator(".summary-line")).toHaveText(/^\d+ of \d+ services reachable, \d+ blocked$/);
   await expect(label(page, "games")).toHaveAttribute("data-label", "mostly_blocked");
   await expect(label(page, "dev")).toHaveAttribute("data-label", "mostly_open");
   await expect(label(page, "search")).toHaveAttribute("data-label", "mostly_open");

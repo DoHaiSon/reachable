@@ -1,15 +1,18 @@
 import { describe, expect, it } from "vitest";
 import {
-  VERDICT_LOOK, applyEvent, band, cardLabel, createResults, hasClientBlocked, isHost, joinNames, monogram, parseHosts,
-  servicesOf, sortPlanes, summarize, summaryKey,
+  VERDICT_LOOK, applyEvent, band, cardLabel, countryFlag, createResults, formatLocation, hasClientBlocked, isHost,
+  joinNames, monogram, parseHosts, servicesOf, sortPlanes, summarize, summaryKey,
 } from "../../../src/ui/view.js";
 import { sampleRegistry } from "../../../src/ui/sample-registry.js";
 
 const state = (id, k, n, label, done = true) => ({ id, n, k, lo: 0.1, hi: 0.9, label, done });
 
 describe("results model", () => {
-  it("folds engine events in and counts each service once", () => {
+  it("folds baseline, category, service and end events in and counts each service once", () => {
     const results = createResults(["games", "dev"], 3);
+    expect(applyEvent(results, { type: "baseline", r0: 42.3, intercepted: true })).toEqual({ kind: "baseline" });
+    expect(results.r0).toBe(42.3);
+    expect(results.intercepted).toBe(true);
     expect(applyEvent(results, { type: "category", state: state("games", 0, 0, "insufficient", false) })).toEqual({ kind: "category", id: "games" });
     expect(applyEvent(results, { type: "category", state: state("nope", 0, 0, "insufficient") })).toBeNull();
     const verdict = { verdict: "blocked", reason: "blocked_here", excluded: false, confidence: "high" };
@@ -31,21 +34,36 @@ describe("results model", () => {
     expect(cardLabel(state("x", 2, 4, "mixed", true))).toBe("mixed");
   });
 
-  it("sums up blocked, open, mixed and unclear categories", () => {
+  it("sums up category labels and service verdict counts for summary headlines", () => {
     const results = createResults(["games", "social", "dev", "ai", "news"], 10);
     applyEvent(results, { type: "category", state: state("games", 4, 4, "mostly_blocked") });
     applyEvent(results, { type: "category", state: state("social", 3, 4, "mostly_blocked") });
     applyEvent(results, { type: "category", state: state("dev", 0, 4, "mostly_open") });
     applyEvent(results, { type: "category", state: state("ai", 2, 4, "mixed") });
-    const summary = summarize(results);
-    expect(summary).toMatchObject({ phase: "running", blocked: ["games", "social"], open: ["dev"], mixed: ["ai"], unclear: ["news"] });
-    expect(summaryKey(summary)).toBe("summary.blocks_lets");
-    expect(summaryKey({ ...summary, open: [] })).toBe("summary.blocks");
-    expect(summaryKey({ ...summary, blocked: [] })).toBe("summary.lets");
-    expect(summaryKey({ ...summary, blocked: [], open: [] })).toBe("summary.mixed");
-    expect(summaryKey({ blocked: [], open: [], mixed: [], unclear: ["x"] })).toBe("summary.unclear");
+    applyEvent(results, { type: "service", service: "steam", category: "games", planes: [], verdict: { verdict: "blocked" } });
+    applyEvent(results, { type: "service", service: "github", category: "dev", planes: [], verdict: { verdict: "ok" } });
+    applyEvent(results, { type: "service", service: "gitlab", category: "dev", planes: [], verdict: { verdict: "likely_ok" } });
+    applyEvent(results, { type: "service", service: "chatgpt", category: "ai", planes: [], verdict: { verdict: "provider_rejects" } });
+    applyEvent(results, { type: "service", service: "mega", category: "storage", planes: [], verdict: { verdict: "unknown" } });
+    const running = summarize(results);
+    expect(running).toMatchObject({
+      phase: "running",
+      blocked: ["games", "social"],
+      open: ["dev"],
+      mixed: ["ai"],
+      unclear: ["news"],
+      counts: { ok: 2, partial: 1, blocked: 1, unknown: 1, total: 5 },
+    });
+    expect(summaryKey(running)).toBe("summary.checking");
     applyEvent(results, { type: "end", stopped: false });
-    expect(summarize(results).phase).toBe("done");
+    const done = summarize(results);
+    expect(done.phase).toBe("done");
+    expect(summaryKey(done)).toBe("summary.some_blocked");
+    expect(summaryKey({ phase: "done", counts: { ok: 5, partial: 0, blocked: 0, unknown: 0, total: 5 } })).toBe("summary.all_open");
+    expect(summaryKey({ phase: "done", counts: { ok: 0, partial: 0, blocked: 3, unknown: 0, total: 3 } })).toBe("summary.all_blocked");
+    expect(summaryKey({ phase: "done", counts: { ok: 2, partial: 1, blocked: 0, unknown: 0, total: 3 } })).toBe("summary.some_blocked");
+    expect(summaryKey({ phase: "done", counts: { ok: 0, partial: 0, blocked: 0, unknown: 0, total: 0 } })).toBe("summary.unclear");
+    expect(summaryKey({ phase: "done" })).toBe("summary.unclear");
   });
 
   it("joins names with the language's own word for and, capped with N more", () => {
@@ -135,5 +153,19 @@ describe("offline and sampled totals", () => {
     expect(hasClientBlocked(results)).toBe(false);
     applyEvent(results, { type: "service", service: "b", category: "games", planes: [{ plane: "web", outcome: "fail", hint: "client_blocked" }], verdict });
     expect(hasClientBlocked(results)).toBe(true);
+  });
+
+  it("derives country flags and deduplicates location parts", () => {
+    expect(countryFlag("VN")).toBe("🇻🇳");
+    expect(countryFlag("au")).toBe("🇦🇺");
+    expect(countryFlag("")).toBe("");
+    expect(countryFlag("USA")).toBe("");
+    expect(formatLocation({ city: "Perth", region: "Western Australia", countryName: "Australia", country: "AU" }))
+      .toBe("Perth, Western Australia, Australia");
+    expect(formatLocation({ city: "Singapore", region: "Singapore", countryName: "Singapore", country: "SG" }))
+      .toBe("Singapore");
+    expect(formatLocation({ city: "Testville", region: null, country: "US" }))
+      .toBe("Testville, US");
+    expect(formatLocation(null)).toBe("");
   });
 });

@@ -89,10 +89,16 @@ async function loadServices(section) {
     const fetchIpInfo = async () => ({
       ok: true,
       ip: "203.0.113.42",
+      type: "IPv4",
       country: "VN",
+      countryName: "Vietnam",
+      region: "Ho Chi Minh",
       city: "Ho Chi Minh City",
       asn: "7552",
       org: "Example ISP",
+      isp: "Example ISP",
+      timezone: "Asia/Ho_Chi_Minh",
+      colo: "SGN",
       source: "demo",
     });
     return mountApp(section.ownerDocument, section, { engine, demo: true, categories, fetchIpInfo });

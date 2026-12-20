@@ -7,10 +7,10 @@
  * The engine is passed in: the fake engine for demo mode (src/ui/fake-engine.js),
  * or the real one (src/engine/run.js). Both take start(options, listener) and plan(options).
  */
-import { bind, currentLang, onLangChange, t } from "../i18n/index.js";
+import { bind, onLangChange, t } from "../i18n/index.js";
 import {
-  LABEL_LOOK, VERDICT_LOOK, applyEvent, band, cardLabel, createResults, hasClientBlocked, joinNames, monogram,
-  servicesOf, sortPlanes, summarize, summaryKey,
+  LABEL_LOOK, VERDICT_LOOK, applyEvent, band, cardLabel, countryFlag, createResults, formatLocation,
+  hasClientBlocked, monogram, servicesOf, sortPlanes, summarize, summaryKey,
 } from "./view.js";
 
 const SVG = "http://www.w3.org/2000/svg";
@@ -85,6 +85,90 @@ export function spriteIcon(doc, name, size = 16) {
   use.setAttribute("href", "#i-" + name);
   svg.append(use);
   return svg;
+}
+
+/**
+ * Make an SVG element with attributes and children.
+ *
+ * Parameters
+ * ----------
+ * doc
+ *     The document.
+ * tag
+ *     SVG tag name.
+ * attrs
+ *     Attributes object.
+ * children
+ *     Child SVG nodes.
+ *
+ * Returns
+ * -------
+ * The SVG element.
+ */
+function svgEl(doc, tag, attrs = {}, ...children) {
+  const node = doc.createElementNS(SVG, tag);
+  for (const [k, v] of Object.entries(attrs)) {
+    if (v !== null && v !== undefined && v !== false) node.setAttribute(k, String(v));
+  }
+  node.append(...children.filter(Boolean));
+  return node;
+}
+
+/**
+ * Sleek category icon badge from the page sprite.
+ *
+ * Parameters
+ * ----------
+ * doc
+ *     The document.
+ * id
+ *     Category id.
+ * size
+ *     Icon size in CSS pixels.
+ *
+ * Returns
+ * -------
+ * The ``<span class="cat-icon">`` element.
+ */
+function catIcon(doc, id, size = 18) {
+  return el(doc, "span", { class: "cat-icon", "aria-hidden": "true" }, spriteIcon(doc, "cat_" + id, size));
+}
+
+/**
+ * Lightweight inline SVG illustration of a person working at a laptop with
+ * pulsing signal waves, shown while probes run.
+ *
+ * Parameters
+ * ----------
+ * doc
+ *     The document.
+ *
+ * Returns
+ * -------
+ * The ``<div class="worker-anim">`` element.
+ */
+function workerIllustration(doc) {
+  const svg = svgEl(doc, "svg", {
+    class: "worker-svg", viewBox: "0 0 92 72", width: "78", height: "61",
+    "aria-hidden": "true", focusable: "false",
+  },
+    svgEl(doc, "path", { class: "w-wave w-wave-1", d: "M68 25a7 7 0 0 1 6 6" }),
+    svgEl(doc, "path", { class: "w-wave w-wave-2", d: "M70 19a13 13 0 0 1 11 11" }),
+    svgEl(doc, "path", { class: "w-wave w-wave-3", d: "M72 13a19 19 0 0 1 16 16" }),
+    svgEl(doc, "line", { class: "w-desk", x1: "6", y1: "58", x2: "86", y2: "58" }),
+    svgEl(doc, "rect", { class: "w-mug", x: "10", y: "48", width: "8", height: "10", rx: "2" }),
+    svgEl(doc, "path", { class: "w-mug-handle", d: "M18 50.5h2a2 2 0 0 1 0 4h-2" }),
+    svgEl(doc, "path", { class: "w-torso", d: "M24 58c0-11 6-18 14-18s14 7 14 18" }),
+    svgEl(doc, "g", { class: "w-head" },
+      svgEl(doc, "circle", { class: "w-face", cx: "38", cy: "28", r: "9" }),
+      svgEl(doc, "path", { class: "w-hair", d: "M29.5 26.5c1-6.5 16-7.5 17 0-3.5-2.5-11.5-2.5-17 0z" }),
+    ),
+    svgEl(doc, "rect", { class: "w-laptop-base", x: "45", y: "53", width: "26", height: "5", rx: "2" }),
+    svgEl(doc, "path", { class: "w-laptop-screen", d: "M63 53l6-20a2 2 0 0 1 2-1.4h3a1.5 1.5 0 0 1 1.4 2l-6.4 19.4z" }),
+    svgEl(doc, "rect", { class: "w-hand w-hand-l", x: "45", y: "48.5", width: "7", height: "4", rx: "2" }),
+    svgEl(doc, "rect", { class: "w-hand w-hand-r", x: "53", y: "48.5", width: "7", height: "4", rx: "2" }),
+  );
+  return el(doc, "div", { class: "worker-anim", "aria-hidden": "true" }, svg);
 }
 
 /**
@@ -206,8 +290,9 @@ function sheet(doc, className, titleId) {
   const close = el(doc, "button", { type: "button", class: "icon-btn sheet-close" }, spriteIcon(doc, "close", 20));
   bind(back, "panel.back", {}, "aria-label");
   bind(close, "panel.close", {}, "aria-label");
+  const sheetCatIcon = el(doc, "span", { class: "cat-icon sheet-cat-icon", "aria-hidden": "true", hidden: true });
   const title = el(doc, "h2", { class: "sheet-title", id: titleId });
-  const head = el(doc, "div", "sheet-head", back, title, close);
+  const head = el(doc, "div", "sheet-head", back, sheetCatIcon, title, close);
   const body = el(doc, "div", "sheet-body");
   const dialog = el(doc, "dialog", { class: "sheet glass " + className, "aria-labelledby": titleId },
     el(doc, "div", { class: "sheet-grip", "aria-hidden": "true" }), head, body);
@@ -216,7 +301,7 @@ function sheet(doc, className, titleId) {
   dialog.addEventListener("click", (event) => { if (event.target === dialog) closeDialog(dialog); });
   dragToClose(dialog, [dialog.querySelector(".sheet-grip"), head], doc.defaultView);
   doc.body.append(dialog);
-  return { dialog, head, title, body, back, close };
+  return { dialog, head, catIcon: sheetCatIcon, title, body, back, close };
 }
 
 /**
@@ -292,28 +377,118 @@ export function mountApp(doc, section, { engine, demo = false, categories = unde
   let ipSeq = 0;
   let ipController = null;
 
-  // ---------- IP info strip ----------
+  // ---------- IP & network info card ----------
   const ipBar = el(doc, "div", { class: "card ip-bar", role: "status", "aria-live": "polite", hidden: !fetchIpInfo });
   bind(ipBar, "ip.label", {}, "aria-label");
+  let copyTimer = null;
+  let pingCell = null;
+  let pingValue = null;
+
+  function clearCopyTimer() {
+    if (copyTimer !== null) {
+      win.clearTimeout?.(copyTimer);
+      copyTimer = null;
+    }
+  }
+
+  function updatePing() {
+    if (!pingCell || !pingValue) return;
+    if (results && Number.isFinite(results.r0)) {
+      pingCell.hidden = false;
+      bind(pingValue, "ip.ping_ms", { ms: Math.round(results.r0) });
+    } else {
+      pingCell.hidden = true;
+    }
+  }
+
+  function ipDetail(iconName, labelKey, ...valueChildren) {
+    return el(doc, "div", "ip-cell",
+      spriteIcon(doc, iconName, 16),
+      el(doc, "div", "ip-cell-body",
+        bind(el(doc, "span", "ip-k"), labelKey),
+        el(doc, "span", "ip-v", ...valueChildren)));
+  }
 
   function renderIpLoading() {
+    clearCopyTimer();
+    pingCell = null;
+    pingValue = null;
     ipBar.dataset.state = "loading";
-    ipBar.replaceChildren(spriteIcon(doc, "region", 16), bind(el(doc, "span", "ip-text"), "ip.loading"));
+    ipBar.replaceChildren(el(doc, "div", "ip-status", spriteIcon(doc, "region", 16), bind(el(doc, "span", "ip-text"), "ip.loading")));
   }
 
   function renderIpUnavailable() {
+    clearCopyTimer();
+    pingCell = null;
+    pingValue = null;
     ipBar.dataset.state = "unavailable";
-    ipBar.replaceChildren(spriteIcon(doc, "region", 16), bind(el(doc, "span", "ip-text"), "ip.unavailable"));
+    ipBar.replaceChildren(el(doc, "div", "ip-status", spriteIcon(doc, "region", 16), bind(el(doc, "span", "ip-text"), "ip.unavailable")));
   }
 
   function renderIpInfo(info) {
+    clearCopyTimer();
     ipBar.dataset.state = "ready";
-    const parts = [spriteIcon(doc, "region", 16), el(doc, "span", { class: "ip-addr", text: info.ip })];
-    const loc = [info.city, info.country].filter(Boolean).join(", ");
-    if (loc) parts.push(el(doc, "span", { class: "ip-meta", text: loc }));
-    const isp = info.org && info.asn ? `${info.org} (AS${info.asn})` : info.org || (info.asn ? `AS${info.asn}` : "");
-    if (isp) parts.push(el(doc, "span", { class: "ip-meta ip-org", text: isp }));
-    ipBar.replaceChildren(...parts);
+    const typeLabel = info.type || (info.ip.includes(":") ? "IPv6" : "IPv4");
+    const copyBtn = el(doc, "button", { type: "button", class: "icon-btn ip-copy" }, spriteIcon(doc, "copy", 16));
+    bind(copyBtn, "ip.copy", {}, "aria-label");
+    bind(copyBtn, "ip.copy", {}, "title");
+    copyBtn.addEventListener("click", () => {
+      const done = () => {
+        clearCopyTimer();
+        copyBtn.dataset.copied = "true";
+        copyBtn.replaceChildren(spriteIcon(doc, "check", 16));
+        bind(copyBtn, "ip.copied", {}, "aria-label");
+        bind(copyBtn, "ip.copied", {}, "title");
+        copyTimer = win.setTimeout?.(() => {
+          copyTimer = null;
+          delete copyBtn.dataset.copied;
+          copyBtn.replaceChildren(spriteIcon(doc, "copy", 16));
+          bind(copyBtn, "ip.copy", {}, "aria-label");
+          bind(copyBtn, "ip.copy", {}, "title");
+        }, 1800) ?? null;
+      };
+      try {
+        const result = win.navigator?.clipboard?.writeText(info.ip);
+        if (result && typeof result.then === "function") result.then(done, () => {});
+        else if (result !== undefined) done();
+      } catch { /* ignore when clipboard access is unavailable */ }
+    });
+
+    const top = el(doc, "div", "ip-main",
+      el(doc, "span", { class: "ip-glyph", "aria-hidden": "true" }, spriteIcon(doc, "region", 18)),
+      el(doc, "div", "ip-primary",
+        bind(el(doc, "span", "ip-k"), "ip.address"),
+        el(doc, "div", "ip-val-row",
+          el(doc, "span", { class: "ip-addr", text: info.ip }),
+          el(doc, "span", { class: "ip-pill", text: typeLabel }))),
+      copyBtn);
+
+    const details = [];
+    const loc = formatLocation(info);
+    if (loc) {
+      const flag = countryFlag(info.country);
+      const locNodes = flag
+        ? [el(doc, "span", { class: "ip-flag", "aria-hidden": "true", text: flag }), el(doc, "span", { text: loc })]
+        : [el(doc, "span", { text: loc })];
+      details.push(ipDetail("pin", "ip.location", ...locNodes));
+    }
+    const networkName = info.org || info.isp || "";
+    if (networkName || info.asn) {
+      const netNodes = [];
+      if (networkName) netNodes.push(el(doc, "span", { class: "ip-org", text: networkName }));
+      if (info.asn) netNodes.push(el(doc, "span", { class: "ip-pill ip-asn", text: `AS${info.asn}` }));
+      details.push(ipDetail("network", "ip.network", ...netNodes));
+    }
+    if (info.timezone) {
+      details.push(ipDetail("clock", "ip.timezone", el(doc, "span", { text: info.timezone })));
+    }
+    pingValue = el(doc, "span", "ip-ping-val");
+    pingCell = ipDetail("ping", "ip.ping", pingValue);
+    pingCell.hidden = true;
+    details.push(pingCell);
+
+    ipBar.replaceChildren(top, el(doc, "div", "ip-details", ...details));
+    updatePing();
   }
 
   function refreshIp() {
@@ -344,6 +519,8 @@ export function mountApp(doc, section, { engine, demo = false, categories = unde
 
   // ---------- Results ----------
   const summaryLine = el(doc, "p", { class: "summary-line", "aria-live": "polite" });
+  const summaryStats = el(doc, "div", { class: "summary-stats", hidden: true });
+  const worker = workerIllustration(doc);
   const progressText = el(doc, "p", { class: "progress-text", id: "progress-text" });
   const progressFill = el(doc, "span", "progress-fill");
   const progress = el(doc, "div", { class: "progress", role: "progressbar", "aria-valuemin": "0", "aria-labelledby": "progress-text" }, progressFill);
@@ -352,10 +529,15 @@ export function mountApp(doc, section, { engine, demo = false, categories = unde
   const stoppedNote = bind(el(doc, "p", { class: "stopped-note", hidden: true }), "run.stopped");
   const blockerWarn = el(doc, "p", { class: "blocker-warn", role: "status", hidden: true },
     spriteIcon(doc, "warn", 16), bind(el(doc, "span"), "warn.client_blocked"));
+  const interceptWarn = el(doc, "p", { class: "blocker-warn intercept-warn", role: "status", hidden: true },
+    spriteIcon(doc, "warn", 16), bind(el(doc, "span"), "warn.intercepted"));
   const demoNote = demo ? bind(el(doc, "p", { class: "demo-note", "data-demo": "" }), "run.demo") : null;
-  const summaryCard = el(doc, "div", "card summary", demoNote, summaryLine, progress,
+  const summaryHead = el(doc, "div", "summary-head",
+    el(doc, "div", "summary-copy", demoNote, summaryLine, summaryStats),
+    worker);
+  const summaryCard = el(doc, "div", "card summary", summaryHead, progress,
     el(doc, "div", "summary-foot", progressText, el(doc, "div", "summary-actions", stopButton, againButton)),
-    stoppedNote, blockerWarn);
+    stoppedNote, interceptWarn, blockerWarn);
   const grid = el(doc, "ul", "cat-grid");
   const gridTitle = bind(el(doc, "h3", "block-title"), "results.grid");
   const resultsBox = el(doc, "div", "results",
@@ -381,16 +563,30 @@ export function mountApp(doc, section, { engine, demo = false, categories = unde
   pillStop.addEventListener("click", () => run?.stop());
   againButton.addEventListener("click", () => start("full", { focus: true }));
 
-  const catName = (id) => t("cat." + id);
-  const listParam = (key) => () => joinNames(summarize(results)[key].map(catName), currentLang(), (n) => t("summary.more", { n }));
+  let lastStatsSig = "";
 
   function updateSummary() {
     const summary = summarize(results);
-    let key = summaryKey(summary);
-    if (summary.phase === "running" && key === "summary.unclear") key = "summary.checking";
-    const params = { blocked: listParam("blocked"), open: listParam("open"), mixed: listParam("mixed") };
+    const key = summaryKey(summary);
+    const { ok, partial, blocked, unknown, total } = summary.counts;
+    const params = { ok, total, blocked };
     // Same sentence: leave the live region alone so screen readers do not repeat it.
     if (summaryLine.textContent !== t(key, params)) bind(summaryLine, key, params);
+    const showStats = !summary.offline && total > 0;
+    summaryStats.hidden = !showStats;
+    if (showStats) {
+      const sig = `${ok},${partial},${blocked},${unknown}`;
+      if (sig !== lastStatsSig) {
+        lastStatsSig = sig;
+        const chips = [badge(doc, { icon: "ok", tone: "ok" }, "stats.ok", { n: ok })];
+        if (partial > 0) chips.push(badge(doc, { icon: "partial", tone: "partial" }, "stats.partial", { n: partial }));
+        chips.push(badge(doc, { icon: "blocked", tone: "blocked" }, "stats.blocked", { n: blocked }));
+        if (unknown > 0) chips.push(badge(doc, { icon: "unknown", tone: "unknown" }, "stats.unknown", { n: unknown }));
+        summaryStats.replaceChildren(...chips);
+      }
+    } else {
+      lastStatsSig = "";
+    }
     bind(progressText, "progress.text", { checked: results.checked, total: results.total });
     bind(pillText, "progress.text", { checked: results.checked, total: results.total });
     progress.setAttribute("aria-valuemax", String(results.total));
@@ -400,6 +596,7 @@ export function mountApp(doc, section, { engine, demo = false, categories = unde
     stopButton.hidden = ended;
     againButton.hidden = !ended;
     stoppedNote.hidden = !results.stopped;
+    interceptWarn.hidden = !results.intercepted;
     blockerWarn.hidden = !hasClientBlocked(results);
     gridTitle.hidden = summary.offline;
     grid.hidden = summary.offline;
@@ -420,7 +617,7 @@ export function mountApp(doc, section, { engine, demo = false, categories = unde
     let card = grid.querySelector(`[data-cat="${id}"]`);
     if (!card) {
       card = el(doc, "button", { type: "button", class: "cat-card", "data-cat": id, "aria-haspopup": "dialog" },
-        bind(el(doc, "span", "cat-name"), "cat." + id),
+        el(doc, "span", "cat-head", catIcon(doc, id, 18), bind(el(doc, "span", "cat-name"), "cat." + id)),
         el(doc, "span", "badge-slot"),
         el(doc, "span", { class: "band", role: "img" }, el(doc, "span", "band-range"), el(doc, "span", "band-mark")),
         el(doc, "span", "cat-count"));
@@ -498,6 +695,8 @@ export function mountApp(doc, section, { engine, demo = false, categories = unde
   function openCategory(id) {
     panelView = { type: "category", id };
     panel.back.hidden = true;
+    panel.catIcon.replaceChildren(spriteIcon(doc, "cat_" + id, 18));
+    panel.catIcon.hidden = false;
     bind(panel.title, "cat." + id);
     const state = results?.categories.get(id) || null;
     const label = cardLabel(state);
@@ -527,6 +726,7 @@ export function mountApp(doc, section, { engine, demo = false, categories = unde
     const from = panelView?.type === "category" && panel.dialog.open ? panelView.id : panelView?.from || null;
     panelView = { type: "service", id, from };
     panel.back.hidden = !from;
+    panel.catIcon.hidden = true;
     panel.title.textContent = service.name;
     const { verdict, reason, excluded, confidence } = entry.verdict;
     const top = el(doc, "div", "panel-sub", servicePlate(doc, service), badge(doc, VERDICT_LOOK[verdict], "verdict." + verdict));
@@ -538,8 +738,11 @@ export function mountApp(doc, section, { engine, demo = false, categories = unde
       // A timeout or a stopped probe says nothing sure, so it reads as unknown.
       const tone = p.outcome === "ok" ? "ok" : p.outcome === "fail" ? "blocked" : "unknown";
       const icon = tone;
-      const row = el(doc, "li", "plane",
+      const nameCol = el(doc, "div", "plane-info",
         bind(el(doc, "span", "plane-name"), "plane." + p.plane),
+        p.host ? el(doc, "span", { class: "plane-host", text: p.host }) : null);
+      const row = el(doc, "li", "plane",
+        nameCol,
         badge(doc, { icon, tone }, "outcome." + p.outcome, { ms: Math.round(p.t_ms) }));
       if (p.hint && hasKey("hint." + p.hint)) row.append(bind(el(doc, "span", "plane-hint"), "hint." + p.hint));
       return row;
@@ -573,6 +776,7 @@ export function mountApp(doc, section, { engine, demo = false, categories = unde
     if (!results) return;
     const change = applyEvent(results, event);
     if (!change) return;
+    if (change.kind === "baseline") updatePing();
     if (change.kind === "category") updateCard(change.id);
     if (change.kind === "service" && panelView && panel.dialog.open) {
       if (panelView.type === "category" && panelView.id === change.category) {

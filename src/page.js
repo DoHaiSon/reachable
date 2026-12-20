@@ -70,6 +70,56 @@ function updateMeta() {
 }
 
 /**
+ * Insert the fixed ambient aurora layer and smoothly lerp its pointer CSS
+ * custom properties (--mx, --my in 0..1) on pointer move. Static under
+ * prefers-reduced-motion.
+ *
+ * Parameters
+ * ----------
+ * doc
+ *     The document.
+ */
+function wireAmbientBg(doc) {
+  let bg = doc.querySelector(".ambient-bg");
+  if (!bg) {
+    bg = doc.createElement("div");
+    bg.className = "ambient-bg";
+    bg.setAttribute("aria-hidden", "true");
+    for (const name of ["orb orb-1", "orb orb-2", "orb orb-3"]) {
+      const orb = doc.createElement("span");
+      orb.className = name;
+      bg.append(orb);
+    }
+    doc.body.prepend(bg);
+  }
+  const win = doc.defaultView || globalThis;
+  if (bg.dataset.wired === "1" || typeof win.requestAnimationFrame !== "function") return;
+  if (win.matchMedia?.("(prefers-reduced-motion: reduce)").matches) return;
+  bg.dataset.wired = "1";
+  let tx = 0.5;
+  let ty = 0.3;
+  let cx = tx;
+  let cy = ty;
+  let raf = null;
+  const tick = () => {
+    cx += (tx - cx) * 0.08;
+    cy += (ty - cy) * 0.08;
+    bg.style.setProperty("--mx", cx.toFixed(4));
+    bg.style.setProperty("--my", cy.toFixed(4));
+    if (Math.abs(tx - cx) < 0.0008 && Math.abs(ty - cy) < 0.0008) {
+      raf = null;
+      return;
+    }
+    raf = win.requestAnimationFrame(tick);
+  };
+  win.addEventListener("pointermove", (event) => {
+    tx = Math.min(1, Math.max(0, event.clientX / Math.max(1, win.innerWidth || 1)));
+    ty = Math.min(1, Math.max(0, event.clientY / Math.max(1, win.innerHeight || 1)));
+    if (raf === null) raf = win.requestAnimationFrame(tick);
+  }, { passive: true });
+}
+
+/**
  * Wire up the shell of the current page.
  *
  * Parameters
@@ -82,6 +132,7 @@ function updateMeta() {
  * Promise that settles once the starting language is shown.
  */
 export function startShell(doc) {
+  wireAmbientBg(doc);
   bindAll(doc);
   const button = doc.querySelector(".theme-btn");
   if (button) wireTheme(button);

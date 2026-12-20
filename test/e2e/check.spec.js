@@ -46,20 +46,73 @@ test("auto-starts full check with IP strip and fills results without sideways sc
 
   await expect(page.locator(".ip-bar")).toBeVisible();
   await expect(page.locator(".ip-addr")).toHaveText("203.0.113.42");
+  await expect(page.locator(".ip-bar")).toContainText("IPv4");
+  await expect(page.locator(".ip-bar")).toContainText("Ho Chi Minh City");
+  await expect(page.locator(".ip-bar")).toContainText("Example ISP");
+  await expect(page.locator(".ip-bar")).toContainText("AS7552");
+  await expect(page.locator(".ip-bar")).toContainText("Asia/Ho_Chi_Minh");
   await expect(page.locator(".cat-card")).toHaveCount(18);
+  await expect(page.locator(".cat-card .cat-icon")).toHaveCount(18);
+  await expect(page.locator(".worker-anim .worker-svg")).toHaveCount(1);
   await expect(page.locator(".summary-line")).not.toHaveText("Checking your network…", { timeout: 25000 });
   await expect(page.locator('.cat-card[data-label="waiting"], .cat-card[data-label="checking"]')).toHaveCount(0, { timeout: 25000 });
   await expect(page.locator('.summary-actions .btn.primary:has-text("Check again")')).toBeVisible({ timeout: 25000 });
+  await expect(page.locator(".summary-line")).toHaveText(/^\d+ of \d+ services reachable, \d+ blocked$/);
+  await expect(page.locator(".summary-stats .badge").first()).toBeVisible();
   expect(await overflow(page), "results").toBeLessThanOrEqual(0);
 
+  const viewport = page.viewportSize();
   await page.locator('.cat-card[data-cat="social"]').click();
   const panel = page.locator("dialog.panel");
   await expect(panel).toBeVisible();
+  await expect(panel.locator(".sheet-cat-icon")).toBeVisible();
+
+  const tiles = panel.locator(".tile");
+  await expect(tiles.first()).toBeVisible();
+  if (viewport.width <= 640) {
+    // Mobile bottom sheet must not collapse: sheet body and visible tiles have positive height inside the viewport.
+    const sheetCheck = await page.evaluate(() => {
+      const body = document.querySelector("dialog.panel .sheet-body");
+      const bodyBox = body.getBoundingClientRect();
+      const tileBoxes = [...document.querySelectorAll("dialog.panel .tile")].map((t) => {
+        const b = t.getBoundingClientRect();
+        return { height: b.height, y: b.y, bottom: b.y + b.height };
+      });
+      return {
+        vh: window.innerHeight,
+        bodyHeight: bodyBox.height,
+        bodyBottom: bodyBox.y + bodyBox.height,
+        tileBoxes,
+      };
+    });
+    expect(sheetCheck.bodyHeight, "mobile sheet-body height").toBeGreaterThanOrEqual(180);
+    expect(sheetCheck.bodyBottom, "mobile sheet-body inside viewport").toBeLessThanOrEqual(sheetCheck.vh + 1);
+    expect(sheetCheck.tileBoxes.length, "mobile tiles rendered").toBeGreaterThan(0);
+    expect(sheetCheck.tileBoxes[0].height, "first mobile tile height").toBeGreaterThan(0);
+    expect(sheetCheck.tileBoxes[0].bottom, "first mobile tile inside viewport").toBeLessThanOrEqual(sheetCheck.vh);
+  }
+
+  // No service badge may overflow its tile link at any viewport width.
+  const overflowingBadges = await page.evaluate(() => [...document.querySelectorAll("dialog.panel .tile")]
+    .map((tile) => {
+      const link = tile.querySelector(".tile-link");
+      const badge = tile.querySelector(".badge");
+      if (!link || !badge) return null;
+      const lb = link.getBoundingClientRect();
+      const bb = badge.getBoundingClientRect();
+      if (bb.width === 0 || bb.height === 0) return null;
+      const overflows = bb.left < lb.left - 1 || bb.right > lb.right + 1;
+      return overflows ? { service: tile.dataset.service, badge: badge.textContent.trim(), badgeRight: bb.right, linkRight: lb.right } : null;
+    })
+    .filter(Boolean));
+  expect(overflowingBadges, "badges stay inside tile-link").toEqual([]);
+
   const link = panel.locator('.tile[data-service="facebook"] .tile-link');
   await expect(link).toHaveAttribute("target", "_blank");
   await panel.locator('.tile[data-service="facebook"] .tile-info').click();
   await expect(panel.locator(".sheet-title")).toHaveText("Facebook");
   await expect(panel.locator(".plane")).not.toHaveCount(0);
+  await expect(panel.locator(".plane-host").first()).toBeVisible();
   expect(await overflow(page), "panel").toBeLessThanOrEqual(0);
   await page.keyboard.press("Escape");
   await expect(panel).toBeHidden();

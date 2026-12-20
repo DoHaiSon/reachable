@@ -54,6 +54,8 @@ export function createResults(categories, total) {
     custom: [],
     checked: 0,
     total,
+    r0: null,
+    intercepted: false,
     ended: false,
     stopped: false,
   };
@@ -74,6 +76,11 @@ export function createResults(categories, total) {
  * What changed: {kind: "category", id} or {kind: "service", id, category} or {kind: "end"}, or null.
  */
 export function applyEvent(results, event) {
+  if (event.type === "baseline") {
+    results.r0 = Number.isFinite(event.r0) ? event.r0 : null;
+    results.intercepted = Boolean(event.intercepted);
+    return { kind: "baseline" };
+  }
   if (event.type === "category") {
     if (!results.categories.has(event.state.id)) return null;
     results.categories.set(event.state.id, event.state);
@@ -137,12 +144,21 @@ export function summarize(results) {
     else if (label === "mixed" && state.done) out.mixed.push(id);
     else out.unclear.push(id);
   }
+  const counts = { ok: 0, partial: 0, blocked: 0, unknown: 0, total: 0 };
+  for (const entry of results.services.values()) {
+    const v = entry.verdict?.verdict;
+    if (v === "ok" || v === "likely_ok") counts.ok += 1;
+    else if (v === "partial" || v === "provider_rejects") counts.partial += 1;
+    else if (v === "blocked") counts.blocked += 1;
+    else counts.unknown += 1;
+    counts.total += 1;
+  }
   const phase = results.ended ? (results.stopped ? "stopped" : "done") : "running";
-  return { phase, ...out, offline: Boolean(results.offline), checked: results.checked, total: results.total };
+  return { phase, ...out, counts, offline: Boolean(results.offline), checked: results.checked, total: results.total };
 }
 
 /**
- * Translation key of the summary sentence and which lists it names.
+ * Translation key of the summary headline.
  *
  * Parameters
  * ----------
@@ -151,15 +167,17 @@ export function summarize(results) {
  *
  * Returns
  * -------
- * The key: summary.offline, summary.blocks_lets, summary.blocks, summary.lets, summary.mixed or summary.unclear.
+ * The key: summary.offline, summary.checking, summary.all_open,
+ * summary.all_blocked, summary.some_blocked or summary.unclear.
  */
 export function summaryKey(summary) {
   if (summary.offline) return "summary.offline";
-  if (summary.blocked.length && summary.open.length) return "summary.blocks_lets";
-  if (summary.blocked.length) return "summary.blocks";
-  if (summary.open.length) return "summary.lets";
-  if (summary.mixed.length) return "summary.mixed";
-  return "summary.unclear";
+  if (summary.phase === "running") return "summary.checking";
+  const counts = summary.counts;
+  if (!counts || counts.total === 0) return "summary.unclear";
+  if (counts.blocked === counts.total) return "summary.all_blocked";
+  if (counts.blocked === 0 && counts.ok > 0 && counts.ok === counts.total) return "summary.all_open";
+  return "summary.some_blocked";
 }
 
 /**
@@ -350,4 +368,49 @@ export function hasClientBlocked(results) {
     if (entry.planes?.some((p) => p.hint === "client_blocked")) return true;
   }
   return false;
+}
+
+/**
+ * Convert a 2-letter ISO country code into its Unicode flag emoji.
+ *
+ * Parameters
+ * ----------
+ * code
+ *     Two-letter country code such as "VN" or "au".
+ *
+ * Returns
+ * -------
+ * Flag emoji string, or an empty string when invalid.
+ */
+export function countryFlag(code) {
+  if (typeof code !== "string" || !/^[A-Za-z]{2}$/.test(code.trim())) return "";
+  const upper = code.trim().toUpperCase();
+  return String.fromCodePoint(0x1f1e6 + upper.charCodeAt(0) - 65, 0x1f1e6 + upper.charCodeAt(1) - 65);
+}
+
+/**
+ * Format city, region and country into one location line without duplicates.
+ *
+ * Parameters
+ * ----------
+ * info
+ *     IP info object with optional city, region, countryName and country.
+ *
+ * Returns
+ * -------
+ * Comma-separated location string.
+ */
+export function formatLocation(info) {
+  if (!info) return "";
+  const seen = new Set();
+  const parts = [];
+  for (const raw of [info.city, info.region, info.countryName || info.country]) {
+    const value = typeof raw === "string" ? raw.trim() : "";
+    if (!value) continue;
+    const key = value.toLowerCase();
+    if (seen.has(key)) continue;
+    seen.add(key);
+    parts.push(value);
+  }
+  return parts.join(", ");
 }

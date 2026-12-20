@@ -98,6 +98,11 @@ describe("page shell", () => {
     expect(localStorage.getItem("reachable.theme")).toBeNull();
     expect([...document.querySelectorAll('meta[name="theme-color"]')].map((m) => m.getAttribute("content"))).toEqual(["#f2f2f7", "#000000"]);
   });
+
+  it("mounts the ambient Liquid Glass background layer once", () => {
+    expect(document.querySelectorAll(".ambient-bg")).toHaveLength(1);
+    expect(document.querySelectorAll(".ambient-bg .orb")).toHaveLength(3);
+  });
 });
 
 describe("pages", () => {

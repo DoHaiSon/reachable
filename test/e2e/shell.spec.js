@@ -45,6 +45,7 @@ for (const [path] of PAGES) {
     await expect(page.locator("#site-header .brand")).toBeVisible();
     await expect(page.locator("#site-footer .foot-line")).toBeVisible();
     await expect(page.locator("#site-footer .foot-link")).toHaveCount(3);
+    await expect(page.locator(".ambient-bg .orb")).toHaveCount(3);
     await expect(page.locator("#main h1")).toBeVisible();
     const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
     expect(overflow, "no sideways scroll").toBeLessThanOrEqual(0);
