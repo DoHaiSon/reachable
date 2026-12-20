@@ -140,7 +140,7 @@ describe("pages-content HTML builders", () => {
     for (const name of usedIcons) expect(EXPECTED_ICONS.has(name)).toBe(true);
   });
 
-  it("aboutContentHtml builds 3 semantic info-sections (highlights, credits, links)", () => {
+  it("aboutContentHtml builds 1 semantic info-section (links) without highlights or credits", () => {
     const { helpers, usedIcons, usedKeys } = makeHelpers();
     const html = aboutContentHtml(helpers);
     expect(html).not.toContain("undefined");
@@ -154,16 +154,11 @@ describe("pages-content HTML builders", () => {
     expect(html).not.toMatch(/filedrop|file drop/i);
 
     const sections = [...doc.querySelectorAll("section.wrap.info-section")];
-    expect(sections).toHaveLength(3);
+    expect(sections).toHaveLength(1);
+    expect(doc.querySelector(".highlights-grid")).toBeNull();
+    expect(doc.querySelector(".credits-card")).toBeNull();
 
-    const highlights = [...sections[0].querySelectorAll(".highlights-grid > li")];
-    expect(highlights).toHaveLength(4);
-
-    const creditsCard = sections[1].querySelector(".credits-card");
-    expect(creditsCard).not.toBeNull();
-    expect(creditsCard.querySelectorAll(".credits-list > li")).toHaveLength(3);
-
-    const links = [...sections[2].querySelectorAll(".links-grid > a")];
+    const links = [...sections[0].querySelectorAll(".links-grid > a")];
     expect(links.map((a) => a.getAttribute("href"))).toEqual([
       AUTHOR_URL,
       REPO_URL,
@@ -202,7 +197,7 @@ describe("pages-content HTML builders", () => {
     const combined = heroChipsHtml(helpers) + howContentHtml(helpers) + aboutContentHtml(helpers);
     expect(combined).toContain("Chạy ngay trên trình duyệt");
     expect(combined).toContain("Đo nền &amp; kiểm tra đánh chặn");
-    expect(combined).toContain("Miễn phí &amp; Mã nguồn mở");
+    expect(combined).toContain("Miễn trừ trách nhiệm");
     expect(combined).toContain("Trình duyệt");
     expect(combined).toContain("Không có máy chủ");
     expect(combined).not.toMatch(/filedrop|file drop/i);
