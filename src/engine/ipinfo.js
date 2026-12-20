@@ -1,14 +1,28 @@
 /**
  * Public IP and network info fetcher (spike S5).
  *
- * Sources in order: Cloudflare /meta (JSON with IP, country, city, ASN and
- * organization), DB-IP free API (JSON), Cloudflare /cdn-cgi/trace (plain text).
- * No DOM access; fetchImpl and signal arrive via ctx for unit testing.
+ * Sources in order: ipwho.is (JSON with IP, type, location, ASN, ISP/org, and
+ * timezone), Cloudflare /meta (JSON), DB-IP free API (JSON), Cloudflare
+ * /cdn-cgi/trace (plain text). No DOM access; fetchImpl and signal arrive via
+ * ctx for unit testing.
  */
 
 import { abortError, engineContext } from "./probe.js";
 
 export const IPINFO_TIMEOUT_MS = 5000;
+
+function strOrNull(value) {
+  return typeof value === "string" && value.trim() ? value.trim() : null;
+}
+
+function ipType(ip) {
+  return ip.includes(":") ? "IPv6" : "IPv4";
+}
+
+function asnOrNull(value) {
+  if (typeof value === "number") return Number.isFinite(value) && value > 0 ? String(value) : null;
+  return strOrNull(value);
+}
 
 /**
  * Parse key=value lines from Cloudflare's /cdn-cgi/trace response.
@@ -38,19 +52,52 @@ export function parseCloudflareTrace(text) {
 /** Public CORS-enabled IP info sources, tried in this order. */
 export const IP_SOURCES = [
   {
+    id: "ipwho",
+    url: "https://ipwho.is/",
+    format: "json",
+    parse(data) {
+      if (!data || typeof data !== "object" || data.success === false) return null;
+      const ip = strOrNull(data.ip);
+      if (!ip) return null;
+      const isp = strOrNull(data.connection?.isp);
+      const org = strOrNull(data.connection?.org) || isp;
+      return {
+        ip,
+        type: strOrNull(data.type) || ipType(ip),
+        country: strOrNull(data.country_code),
+        countryName: strOrNull(data.country),
+        region: strOrNull(data.region),
+        city: strOrNull(data.city),
+        asn: asnOrNull(data.connection?.asn),
+        org,
+        isp,
+        timezone: strOrNull(data.timezone?.id),
+        colo: null,
+        source: "ipwho",
+      };
+    },
+  },
+  {
     id: "cloudflare",
     url: "https://speed.cloudflare.com/meta",
     format: "json",
     parse(data) {
       if (!data || typeof data !== "object") return null;
-      const ip = typeof data.clientIp === "string" ? data.clientIp.trim() : "";
+      const ip = strOrNull(data.clientIp);
       if (!ip) return null;
+      const org = strOrNull(data.asOrganization);
       return {
         ip,
-        country: typeof data.country === "string" && data.country.trim() ? data.country.trim() : null,
-        city: typeof data.city === "string" && data.city.trim() ? data.city.trim() : null,
-        asn: data.asn ? String(data.asn) : null,
-        org: typeof data.asOrganization === "string" && data.asOrganization.trim() ? data.asOrganization.trim() : null,
+        type: ipType(ip),
+        country: strOrNull(data.country),
+        countryName: null,
+        region: strOrNull(data.region),
+        city: strOrNull(data.city),
+        asn: asnOrNull(data.asn),
+        org,
+        isp: org,
+        timezone: null,
+        colo: strOrNull(data.colo),
         source: "cloudflare",
       };
     },
@@ -61,15 +108,20 @@ export const IP_SOURCES = [
     format: "json",
     parse(data) {
       if (!data || typeof data !== "object") return null;
-      const ip = typeof data.ipAddress === "string" ? data.ipAddress.trim() : "";
+      const ip = strOrNull(data.ipAddress);
       if (!ip) return null;
       return {
         ip,
-        country: typeof data.countryCode === "string" && data.countryCode.trim() ? data.countryCode.trim() : null,
-        countryName: typeof data.countryName === "string" && data.countryName.trim() ? data.countryName.trim() : null,
-        city: typeof data.city === "string" && data.city.trim() ? data.city.trim() : null,
+        type: ipType(ip),
+        country: strOrNull(data.countryCode),
+        countryName: strOrNull(data.countryName),
+        region: strOrNull(data.stateProv),
+        city: strOrNull(data.city),
         asn: null,
         org: null,
+        isp: null,
+        timezone: null,
+        colo: null,
         source: "db-ip",
       };
     },
@@ -80,14 +132,20 @@ export const IP_SOURCES = [
     format: "text",
     parse(text) {
       const map = parseCloudflareTrace(text);
-      const ip = typeof map.ip === "string" ? map.ip.trim() : "";
+      const ip = strOrNull(map.ip);
       if (!ip) return null;
       return {
         ip,
-        country: typeof map.loc === "string" && map.loc.trim() ? map.loc.trim() : null,
+        type: ipType(ip),
+        country: strOrNull(map.loc),
+        countryName: null,
+        region: null,
         city: null,
         asn: null,
         org: null,
+        isp: null,
+        timezone: null,
+        colo: strOrNull(map.colo),
         source: "cloudflare-trace",
       };
     },
@@ -148,9 +206,10 @@ async function querySource(source, timeoutMs, env) {
  *
  * Returns
  * -------
- * A promise of {ok, ip, country, city, asn, org, source}. ok is true on the
- * first valid response with a non-empty ip; otherwise ok is false and all
- * metadata fields are null. Rejects with an AbortError when ctx.signal fires.
+ * A promise of {ok, ip, type, country, countryName, region, city, asn, org,
+ * isp, timezone, colo, source}. ok is true on the first valid response with a
+ * non-empty ip; otherwise ok is false and all metadata fields are null.
+ * Rejects with an AbortError when ctx.signal fires.
  */
 export async function fetchIpInfo(ctx = {}) {
   const env = engineContext(ctx);
@@ -166,10 +225,16 @@ export async function fetchIpInfo(ctx = {}) {
     return {
       ok: true,
       ip: parsed.ip,
+      type: parsed.type || ipType(parsed.ip),
       country: parsed.country || null,
+      countryName: parsed.countryName || null,
+      region: parsed.region || null,
       city: parsed.city || null,
       asn: parsed.asn || null,
       org: parsed.org || null,
+      isp: parsed.isp || null,
+      timezone: parsed.timezone || null,
+      colo: parsed.colo || null,
       source: parsed.source,
     };
   }
@@ -177,10 +242,16 @@ export async function fetchIpInfo(ctx = {}) {
   return {
     ok: false,
     ip: null,
+    type: null,
     country: null,
+    countryName: null,
+    region: null,
     city: null,
     asn: null,
     org: null,
+    isp: null,
+    timezone: null,
+    colo: null,
     source: null,
   };
 }
