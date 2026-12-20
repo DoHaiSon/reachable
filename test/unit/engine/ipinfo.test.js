@@ -83,46 +83,89 @@ describe("parseCloudflareTrace", () => {
 });
 
 describe("IP_SOURCES", () => {
-  it("lists Cloudflare /meta, DB-IP and Cloudflare trace in order", () => {
-    expect(IP_SOURCES.map((s) => s.id)).toEqual(["cloudflare", "db-ip", "cloudflare-trace"]);
+  it("lists ipwho, Cloudflare /meta, DB-IP and Cloudflare trace in order", () => {
+    expect(IP_SOURCES.map((s) => s.id)).toEqual(["ipwho", "cloudflare", "db-ip", "cloudflare-trace"]);
     expect(IP_SOURCES.map((s) => s.url)).toEqual([
+      "https://ipwho.is/",
       "https://speed.cloudflare.com/meta",
       "https://api.db-ip.com/v2/free/self",
       "https://www.cloudflare.com/cdn-cgi/trace",
     ]);
   });
 
-  it("extracts countryName in the db-ip source parser", () => {
-    const dbip = IP_SOURCES[1].parse({
+  it("parses ipwho.is responses including fallback type and org from isp", () => {
+    const ipwho = IP_SOURCES[0];
+    expect(ipwho.parse({ success: false, ip: "203.0.113.1" })).toBeNull();
+    expect(ipwho.parse({
+      success: true,
+      ip: "2001:db8::1",
+      country: "Australia",
+      country_code: "AU",
+      region: "Western Australia",
+      city: "Perth",
+      connection: { asn: 1221, isp: "Telstra Limited" },
+      timezone: { id: "Australia/Perth" },
+    })).toEqual({
+      ip: "2001:db8::1",
+      type: "IPv6",
+      country: "AU",
+      countryName: "Australia",
+      region: "Western Australia",
+      city: "Perth",
+      asn: "1221",
+      org: "Telstra Limited",
+      isp: "Telstra Limited",
+      timezone: "Australia/Perth",
+      colo: null,
+      source: "ipwho",
+    });
+  });
+
+  it("extracts countryName, region and IP type in the db-ip source parser", () => {
+    const dbip = IP_SOURCES[2].parse({
       ipAddress: "198.51.100.7",
       countryCode: "DE",
       countryName: "Germany",
+      stateProv: "Berlin",
       city: "Berlin",
     });
     expect(dbip).toEqual({
       ip: "198.51.100.7",
+      type: "IPv4",
       country: "DE",
       countryName: "Germany",
+      region: "Berlin",
       city: "Berlin",
       asn: null,
       org: null,
+      isp: null,
+      timezone: null,
+      colo: null,
       source: "db-ip",
     });
   });
 });
 
 describe("fetchIpInfo", () => {
-  it("returns normalized metadata from primary source (Cloudflare /meta)", async () => {
+  it("returns normalized rich metadata from primary source (ipwho.is)", async () => {
     const fetchImpl = mockFetch([
       {
         delay: 20,
         ok: true,
         body: {
-          clientIp: "203.0.113.10",
-          country: "US",
-          city: "San Jose",
-          asn: 13335,
-          asOrganization: "Cloudflare, Inc.",
+          ip: "203.0.113.10",
+          success: true,
+          type: "IPv4",
+          country: "Australia",
+          country_code: "AU",
+          region: "Western Australia",
+          city: "Perth",
+          connection: {
+            asn: 1221,
+            org: "Telstra Corporation",
+            isp: "Telstra Internet",
+          },
+          timezone: { id: "Australia/Perth" },
         },
       },
     ]);
@@ -134,14 +177,20 @@ describe("fetchIpInfo", () => {
     expect(result).toEqual({
       ok: true,
       ip: "203.0.113.10",
-      country: "US",
-      city: "San Jose",
-      asn: "13335",
-      org: "Cloudflare, Inc.",
-      source: "cloudflare",
+      type: "IPv4",
+      country: "AU",
+      countryName: "Australia",
+      region: "Western Australia",
+      city: "Perth",
+      asn: "1221",
+      org: "Telstra Corporation",
+      isp: "Telstra Internet",
+      timezone: "Australia/Perth",
+      colo: null,
+      source: "ipwho",
     });
     expect(fetchImpl.calls).toHaveLength(1);
-    expect(fetchImpl.calls[0].url).toBe("https://speed.cloudflare.com/meta");
+    expect(fetchImpl.calls[0].url).toBe("https://ipwho.is/");
     expect(fetchImpl.calls[0].init).toMatchObject({
       mode: "cors",
       cache: "no-store",
@@ -153,7 +202,7 @@ describe("fetchIpInfo", () => {
 
   it("normalizes missing optional fields on primary source to null", async () => {
     const fetchImpl = mockFetch([
-      { delay: 10, ok: true, body: { clientIp: "203.0.113.11", country: "SG" } },
+      { delay: 10, ok: true, body: { ip: "203.0.113.11", country_code: "SG" } },
     ]);
 
     const run = fetchIpInfo({ fetchImpl });
@@ -162,25 +211,34 @@ describe("fetchIpInfo", () => {
     expect(await run).toEqual({
       ok: true,
       ip: "203.0.113.11",
+      type: "IPv4",
       country: "SG",
+      countryName: null,
+      region: null,
       city: null,
       asn: null,
       org: null,
-      source: "cloudflare",
+      isp: null,
+      timezone: null,
+      colo: null,
+      source: "ipwho",
     });
   });
 
-  it("falls back to db-ip when Cloudflare /meta fails", async () => {
+  it("falls back to Cloudflare /meta when ipwho.is fails or returns success: false", async () => {
     const fetchImpl = mockFetch([
-      { delay: 10, ok: true, status: 403, body: {} },
+      { delay: 10, ok: true, body: { success: false, message: "rate limited" } },
       {
         delay: 10,
         ok: true,
         body: {
-          ipAddress: "198.51.100.20",
-          countryCode: "JP",
-          countryName: "Japan",
-          city: "Tokyo",
+          clientIp: "203.0.113.15",
+          country: "US",
+          region: "California",
+          city: "San Jose",
+          asn: 13335,
+          asOrganization: "Cloudflare, Inc.",
+          colo: "SJC",
         },
       },
     ]);
@@ -190,22 +248,72 @@ describe("fetchIpInfo", () => {
     const result = await run;
 
     expect(fetchImpl.calls.map((c) => c.url)).toEqual([
+      "https://ipwho.is/",
+      "https://speed.cloudflare.com/meta",
+    ]);
+    expect(result).toEqual({
+      ok: true,
+      ip: "203.0.113.15",
+      type: "IPv4",
+      country: "US",
+      countryName: null,
+      region: "California",
+      city: "San Jose",
+      asn: "13335",
+      org: "Cloudflare, Inc.",
+      isp: "Cloudflare, Inc.",
+      timezone: null,
+      colo: "SJC",
+      source: "cloudflare",
+    });
+  });
+
+  it("falls back to db-ip when ipwho.is and Cloudflare /meta fail", async () => {
+    const fetchImpl = mockFetch([
+      { delay: 10, ok: false },
+      { delay: 10, ok: true, status: 403, body: {} },
+      {
+        delay: 10,
+        ok: true,
+        body: {
+          ipAddress: "198.51.100.20",
+          countryCode: "JP",
+          countryName: "Japan",
+          stateProv: "Tokyo",
+          city: "Tokyo",
+        },
+      },
+    ]);
+
+    const run = fetchIpInfo({ fetchImpl });
+    await vi.advanceTimersByTimeAsync(40);
+    const result = await run;
+
+    expect(fetchImpl.calls.map((c) => c.url)).toEqual([
+      "https://ipwho.is/",
       "https://speed.cloudflare.com/meta",
       "https://api.db-ip.com/v2/free/self",
     ]);
     expect(result).toEqual({
       ok: true,
       ip: "198.51.100.20",
+      type: "IPv4",
       country: "JP",
+      countryName: "Japan",
+      region: "Tokyo",
       city: "Tokyo",
       asn: null,
       org: null,
+      isp: null,
+      timezone: null,
+      colo: null,
       source: "db-ip",
     });
   });
 
-  it("falls back to cloudflare trace when /meta and db-ip fail or lack an IP", async () => {
+  it("falls back to cloudflare trace when earlier sources fail or lack an IP", async () => {
     const fetchImpl = mockFetch([
+      { delay: 5, ok: false },
       { delay: 5, ok: false },
       { delay: 5, ok: true, body: { errorCode: "OVER_QUERY_LIMIT", error: "limit exceeded" } },
       { delay: 5, ok: true, text: TRACE_BODY },
@@ -216,6 +324,7 @@ describe("fetchIpInfo", () => {
     const result = await run;
 
     expect(fetchImpl.calls.map((c) => c.url)).toEqual([
+      "https://ipwho.is/",
       "https://speed.cloudflare.com/meta",
       "https://api.db-ip.com/v2/free/self",
       "https://www.cloudflare.com/cdn-cgi/trace",
@@ -223,19 +332,26 @@ describe("fetchIpInfo", () => {
     expect(result).toEqual({
       ok: true,
       ip: "198.51.100.42",
+      type: "IPv4",
       country: "SG",
+      countryName: null,
+      region: null,
       city: null,
       asn: null,
       org: null,
+      isp: null,
+      timezone: null,
+      colo: "SIN",
       source: "cloudflare-trace",
     });
   });
 
-  it("skips malformed JSON and empty IP fields", async () => {
+  it("skips malformed JSON and empty IP fields and detects IPv6", async () => {
     const fetchImpl = mockFetch([
       { delay: 5, ok: true, body: "{not valid json" },
+      { delay: 5, ok: true, body: { clientIp: "" } },
       { delay: 5, ok: true, body: { ipAddress: "   ", countryCode: "US" } },
-      { delay: 5, ok: true, text: "ip=192.0.2.55\n" },
+      { delay: 5, ok: true, text: "ip=2001:db8::42\n" },
     ]);
 
     const run = fetchIpInfo({ fetchImpl });
@@ -243,11 +359,17 @@ describe("fetchIpInfo", () => {
 
     expect(await run).toEqual({
       ok: true,
-      ip: "192.0.2.55",
+      ip: "2001:db8::42",
+      type: "IPv6",
       country: null,
+      countryName: null,
+      region: null,
       city: null,
       asn: null,
       org: null,
+      isp: null,
+      timezone: null,
+      colo: null,
       source: "cloudflare-trace",
     });
   });
@@ -256,6 +378,7 @@ describe("fetchIpInfo", () => {
     const fetchImpl = mockFetch([
       { delay: 5, ok: true, status: 500, body: {} },
       { delay: 5, ok: false },
+      { delay: 5, ok: true, status: 429, body: {} },
       { delay: 5, ok: true, text: "fl=123\nloc=US\n" },
     ]);
 
@@ -265,19 +388,25 @@ describe("fetchIpInfo", () => {
     expect(await run).toEqual({
       ok: false,
       ip: null,
+      type: null,
       country: null,
+      countryName: null,
+      region: null,
       city: null,
       asn: null,
       org: null,
+      isp: null,
+      timezone: null,
+      colo: null,
       source: null,
     });
-    expect(fetchImpl.calls).toHaveLength(3);
+    expect(fetchImpl.calls).toHaveLength(4);
   });
 
   it("times out slow sources individually and falls back to the next", async () => {
     const fetchImpl = mockFetch([
       { delay: Infinity },
-      { delay: 10, ok: true, body: { ipAddress: "192.0.2.88", countryCode: "FR", city: "Paris" } },
+      { delay: 10, ok: true, body: { clientIp: "192.0.2.88", country: "FR", city: "Paris", colo: "CDG" } },
     ]);
 
     const run = fetchIpInfo({ fetchImpl, timeoutMs: 1000 });
@@ -286,11 +415,17 @@ describe("fetchIpInfo", () => {
     expect(await run).toEqual({
       ok: true,
       ip: "192.0.2.88",
+      type: "IPv4",
       country: "FR",
+      countryName: null,
+      region: null,
       city: "Paris",
       asn: null,
       org: null,
-      source: "db-ip",
+      isp: null,
+      timezone: null,
+      colo: "CDG",
+      source: "cloudflare",
     });
     expect(fetchImpl.calls).toHaveLength(2);
   });
@@ -299,18 +434,24 @@ describe("fetchIpInfo", () => {
     const fetchImpl = mockFetch([{ delay: Infinity }]);
 
     const run = fetchIpInfo({ fetchImpl, timeoutMs: 500 });
-    await vi.advanceTimersByTimeAsync(1600);
+    await vi.advanceTimersByTimeAsync(2100);
 
     expect(await run).toEqual({
       ok: false,
       ip: null,
+      type: null,
       country: null,
+      countryName: null,
+      region: null,
       city: null,
       asn: null,
       org: null,
+      isp: null,
+      timezone: null,
+      colo: null,
       source: null,
     });
-    expect(fetchImpl.calls).toHaveLength(3);
+    expect(fetchImpl.calls).toHaveLength(4);
   });
 
   it("rejects with AbortError when ctx.signal aborts mid-flight", async () => {
@@ -327,7 +468,7 @@ describe("fetchIpInfo", () => {
   it("rejects immediately with AbortError if ctx.signal is already aborted", async () => {
     const controller = new AbortController();
     controller.abort();
-    const fetchImpl = mockFetch([{ delay: 5, ok: true, body: { clientIp: "192.0.2.1" } }]);
+    const fetchImpl = mockFetch([{ delay: 5, ok: true, body: { ip: "192.0.2.1" } }]);
 
     await expect(fetchIpInfo({ fetchImpl, signal: controller.signal })).rejects.toMatchObject({
       name: "AbortError",
