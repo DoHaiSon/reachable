@@ -9,12 +9,13 @@
  */
 import { bind, onLangChange, t } from "../i18n/index.js";
 import {
-  LABEL_LOOK, VERDICT_LOOK, applyEvent, band, cardLabel, countryFlag, createResults, formatLocation,
-  hasClientBlocked, monogram, servicesOf, sortPlanes, summarize, summaryKey,
+  LABEL_LOOK, VERDICT_LOOK, applyEvent, band, cardLabel, countryFlag, createResults, deserializeResults,
+  formatLocation, hasClientBlocked, monogram, serializeResults, servicesOf, sortPlanes, summarize, summaryKey,
 } from "./view.js";
 
 const SVG = "http://www.w3.org/2000/svg";
 const PHONE = "(max-width: 640px)";
+export const RUN_CACHE_KEY = "reachable.lastRun";
 
 /**
  * Whether a translation key exists.
@@ -395,6 +396,62 @@ export function mountApp(doc, section, { engine, demo = false, categories = unde
   let panelView = null;
   let ipSeq = 0;
   let ipController = null;
+  let lastIpInfo = null;
+  const scope = JSON.stringify({ demo: Boolean(demo), categories: categories?.length ? [...categories] : null });
+
+  function getSessionStorage() {
+    try {
+      return win?.sessionStorage || null;
+    } catch {
+      return null;
+    }
+  }
+
+  function isReloadNavigation() {
+    try {
+      return win?.performance?.getEntriesByType?.("navigation")?.[0]?.type === "reload";
+    } catch {
+      return false;
+    }
+  }
+
+  function readCachedRun() {
+    try {
+      const raw = getSessionStorage()?.getItem(RUN_CACHE_KEY);
+      if (!raw) return null;
+      const parsed = JSON.parse(raw);
+      if (!parsed || typeof parsed !== "object" || parsed.v !== 1 || parsed.scope !== scope) return null;
+      const restored = deserializeResults(parsed.results);
+      if (!restored || !restored.ended || restored.stopped || restored.offline) return null;
+      const ipInfo = parsed.ipInfo && typeof parsed.ipInfo === "object" && parsed.ipInfo.ok && typeof parsed.ipInfo.ip === "string" && parsed.ipInfo.ip
+        ? parsed.ipInfo
+        : null;
+      return { results: restored, ipInfo };
+    } catch {
+      return null;
+    }
+  }
+
+  function saveCachedRun() {
+    if (!results || !results.ended || results.stopped || results.offline) return;
+    const serialized = serializeResults(results);
+    if (!serialized) return;
+    try {
+      getSessionStorage()?.setItem(RUN_CACHE_KEY, JSON.stringify({
+        v: 1,
+        scope,
+        savedAt: Date.now(),
+        results: serialized,
+        ipInfo: lastIpInfo,
+      }));
+    } catch { /* ignore when storage is unavailable or full */ }
+  }
+
+  function clearCachedRun() {
+    try {
+      getSessionStorage()?.removeItem(RUN_CACHE_KEY);
+    } catch { /* ignore when storage is unavailable */ }
+  }
 
   // ---------- Full-screen splash overlay ----------
   const SPLASH_STEPS = ["splash.step1", "splash.step2", "splash.step3"];
@@ -449,7 +506,8 @@ export function mountApp(doc, section, { engine, demo = false, categories = unde
     }, 950);
   }
 
-  if (splash) {
+  function initSplash() {
+    if (!splash) return;
     splashSkip?.addEventListener("click", () => dismissSplash());
     if (splashMs <= 0) {
       dismissSplash({ immediate: true });
@@ -510,7 +568,7 @@ export function mountApp(doc, section, { engine, demo = false, categories = unde
     }
     transportRow.replaceChildren(...pills);
     transportRow.hidden = false;
-    if (!fetchIpInfo) {
+    if (!fetchIpInfo && !lastIpInfo) {
       ipBar.replaceChildren(transportRow);
       ipBar.hidden = false;
     }
@@ -623,12 +681,21 @@ export function mountApp(doc, section, { engine, demo = false, categories = unde
           resolve(null);
           return;
         }
-        if (info && info.ok && info.ip) renderIpInfo(info);
-        else renderIpUnavailable();
+        if (info && info.ok && info.ip) {
+          lastIpInfo = info;
+          renderIpInfo(info);
+          if (results?.ended && !results.stopped && !results.offline) saveCachedRun();
+        } else {
+          lastIpInfo = null;
+          renderIpUnavailable();
+        }
         resolve(info && info.ok && typeof info.country === "string" && info.country ? info.country : null);
       };
       const fail = () => {
-        if (seq === ipSeq) renderIpUnavailable();
+        if (seq === ipSeq) {
+          lastIpInfo = null;
+          renderIpUnavailable();
+        }
         resolve(null);
       };
       try {
@@ -683,7 +750,10 @@ export function mountApp(doc, section, { engine, demo = false, categories = unde
 
   stopButton.addEventListener("click", () => run?.stop());
   pillStop.addEventListener("click", () => run?.stop());
-  againButton.addEventListener("click", () => start("full", { focus: true }));
+  againButton.addEventListener("click", () => {
+    clearCachedRun();
+    start("full", { focus: true });
+  });
 
   let lastStatsSig = "";
 
@@ -917,7 +987,10 @@ export function mountApp(doc, section, { engine, demo = false, categories = unde
       openCategory(change.id);
       if (focused) panel.body.querySelector(`.tile[data-service="${focused}"] .tile-link`)?.focus();
     }
-    if (change.kind === "end") dismissSplash();
+    if (change.kind === "end") {
+      dismissSplash();
+      saveCachedRun();
+    }
     updateSummary();
   }
 
@@ -938,6 +1011,7 @@ export function mountApp(doc, section, { engine, demo = false, categories = unde
    */
   function start(mode = "full", { focus = false } = {}) {
     lastMode = mode;
+    lastIpInfo = null;
     const planOptions = categories?.length ? { mode, categories } : { mode };
     const plan = engine.plan(planOptions);
     results = createResults(plan.categories, plan.services);
@@ -958,7 +1032,36 @@ export function mountApp(doc, section, { engine, demo = false, categories = unde
   // Lists joined with the language's own "and" need a redraw on a language change.
   onLangChange(() => { if (results) updateSummary(); });
 
-  start("full", { focus: false });
+  const initialPlanOptions = categories?.length ? { mode: "full", categories } : { mode: "full" };
+  const cached = !isReloadNavigation() ? readCachedRun() : null;
+  const cachedPlan = cached ? engine.plan(initialPlanOptions) : null;
+  const cachedIds = cached ? [...cached.results.categories.keys()] : [];
+  const canRestore = Boolean(
+    cached
+    && cachedIds.length === cachedPlan.categories.length
+    && cachedPlan.categories.every((id, i) => cachedIds[i] === id),
+  );
+
+  if (canRestore) {
+    dismissSplash({ immediate: true });
+    results = cached.results;
+    grid.replaceChildren();
+    for (const id of results.categories.keys()) updateCard(id);
+    if (cached.ipInfo) {
+      lastIpInfo = cached.ipInfo;
+      ipBar.hidden = false;
+      renderIpInfo(cached.ipInfo);
+    } else if (fetchIpInfo) {
+      refreshIp();
+    }
+    updatePing();
+    updateTransport();
+    updateSummary();
+  } else {
+    doc.documentElement?.removeAttribute("data-cached-run");
+    initSplash();
+    start("full", { focus: false });
+  }
   return {
     start,
     results: () => results,

@@ -834,6 +834,7 @@ a { color: var(--accent); }
   opacity: 1;
   transition: opacity 0.4s ease, visibility 0.4s ease;
 }
+html[data-cached-run] #splash { display: none; }
 .splash-screen.splash-out {
   opacity: 0;
   visibility: hidden;

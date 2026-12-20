@@ -5,7 +5,7 @@ import { join } from "node:path";
 import { renderShell } from "../../../src/shell.js";
 import { setLang } from "../../../src/i18n/index.js";
 import { createFakeEngine } from "../../../src/ui/fake-engine.js";
-import { mountApp } from "../../../src/ui/app.js";
+import { RUN_CACHE_KEY, mountApp } from "../../../src/ui/app.js";
 import { sampleRegistry } from "../../../src/ui/sample-registry.js";
 
 /**
@@ -62,6 +62,8 @@ describe("check page", () => {
   beforeEach(async () => {
     // jsdom has no scrolling, so keep its "not implemented" noise out of the log.
     window.scrollTo = () => {};
+    sessionStorage.clear();
+    document.documentElement.removeAttribute("data-cached-run");
     await setLang("en");
   });
 
@@ -305,12 +307,14 @@ describe("check page", () => {
     expect($(".ip-copy").dataset.copied).toBe("true");
 
     // Unavailable when ok: false or fetch rejects.
+    sessionStorage.clear();
     const failed = mount({ fetchIpInfo: async () => ({ ok: false, ip: null }) });
     await Promise.resolve();
     await Promise.resolve();
     expect(failed.$(".ip-bar").dataset.state).toBe("unavailable");
     expect(failed.$(".ip-text").textContent).toBe("IP info unavailable");
 
+    sessionStorage.clear();
     const rejected = mount({ fetchIpInfo: () => Promise.reject(new Error("offline")) });
     await Promise.resolve();
     await Promise.resolve();
@@ -401,5 +405,127 @@ describe("check page", () => {
     listener({ type: "end", stopped: false, offline: true });
     expect(document.querySelector(".summary-line").textContent).toContain("No connection");
     expect(document.querySelector(".cat-grid").hidden).toBe(true);
+  });
+
+  it("caches a completed run and restores it immediately on the next mount without calling engine.start", async () => {
+    let resolveIp;
+    const ipPromise = new Promise((resolve) => { resolveIp = resolve; });
+    const first = mount({ fetchIpInfo: () => ipPromise, splashMs: 2800 });
+    first.timers.flush();
+    // Saved immediately when run ends, before IP resolves.
+    const savedBeforeIp = JSON.parse(sessionStorage.getItem(RUN_CACHE_KEY));
+    expect(savedBeforeIp.v).toBe(1);
+    expect(savedBeforeIp.ipInfo).toBeNull();
+    const summaryBefore = first.$(".summary-line").textContent;
+
+    // Re-saved once IP resolves after the run ended.
+    resolveIp({
+      ok: true, ip: "203.0.113.55", type: "IPv4", country: "VN", city: "Da Nang", asn: "7552", org: "Test ISP",
+    });
+    await Promise.resolve();
+    await Promise.resolve();
+    const savedAfterIp = JSON.parse(sessionStorage.getItem(RUN_CACHE_KEY));
+    expect(savedAfterIp.ipInfo.ip).toBe("203.0.113.55");
+
+    // Second mount restores from cache with no engine.start call and hidden splash.
+    document.documentElement.setAttribute("data-cached-run", "");
+    const html = pageHtml();
+    document.documentElement.innerHTML = html.slice(html.indexOf("<head>"), html.lastIndexOf("</body>") + "</body>".length);
+    const startCalls = [];
+    const engine = {
+      registry: sampleRegistry(),
+      plan: () => createFakeEngine({ timers: manualTimers(), now: () => 0 }).plan({ mode: "full" }),
+      start: (...args) => { startCalls.push(args); return { stop() {} }; },
+    };
+    const fetchIpInfo = vi.fn(async () => ({ ok: false }));
+    const restored = mountApp(document, document.querySelector('[data-section="services"]'), {
+      engine,
+      fetchIpInfo,
+      splashMs: 2800,
+    });
+    expect(startCalls).toHaveLength(0);
+    expect(fetchIpInfo).not.toHaveBeenCalled();
+    expect(document.querySelector("#splash").hidden).toBe(true);
+    expect(document.querySelector("#splash").classList.contains("splash-out")).toBe(true);
+    expect(document.querySelector(".results").dataset.phase).toBe("done");
+    expect(document.querySelector(".summary-line").textContent).toBe(summaryBefore);
+    expect(document.querySelector(".summary-actions .btn.primary").hidden).toBe(false);
+    expect(document.querySelector(".ip-addr").textContent).toBe("203.0.113.55");
+    expect(restored.results().checked).toBe(sampleRegistry().services.length);
+
+    // Clicking Check again clears the cache key and starts a fresh run.
+    document.querySelector(".summary-actions .btn.primary").click();
+    expect(sessionStorage.getItem(RUN_CACHE_KEY)).toBeNull();
+    expect(startCalls).toHaveLength(1);
+    expect(restored.results().ended).toBe(false);
+  });
+
+  it("refreshes IP on restore when cached snapshot has no ipInfo", async () => {
+    const first = mount();
+    first.timers.flush();
+    expect(JSON.parse(sessionStorage.getItem(RUN_CACHE_KEY)).ipInfo).toBeNull();
+
+    const startSpy = vi.fn(() => ({ stop() {} }));
+    const engine = {
+      registry: sampleRegistry(),
+      plan: () => createFakeEngine({ timers: manualTimers(), now: () => 0 }).plan({ mode: "full" }),
+      start: startSpy,
+    };
+    const fetchIpInfo = vi.fn(async () => ({ ok: true, ip: "203.0.113.88", country: "US", city: "Austin" }));
+    const html = pageHtml();
+    document.documentElement.innerHTML = html.slice(html.indexOf("<head>"), html.lastIndexOf("</body>") + "</body>".length);
+    mountApp(document, document.querySelector('[data-section="services"]'), { engine, fetchIpInfo });
+    expect(startSpy).not.toHaveBeenCalled();
+    expect(fetchIpInfo).toHaveBeenCalledTimes(1);
+    await Promise.resolve();
+    await Promise.resolve();
+    expect(document.querySelector(".ip-addr").textContent).toBe("203.0.113.88");
+    expect(JSON.parse(sessionStorage.getItem(RUN_CACHE_KEY)).ipInfo.ip).toBe("203.0.113.88");
+  });
+
+  it("does not cache or restore stopped runs, offline runs, wrong scope, or reload navigations", () => {
+    // Stopped run is not cached.
+    const stopped = mount({ splashMs: 0 });
+    stopped.timers.step(4);
+    stopped.$(".summary-actions .btn:not(.primary)").click();
+    expect(stopped.app.results().stopped).toBe(true);
+    expect(sessionStorage.getItem(RUN_CACHE_KEY)).toBeNull();
+
+    // Offline run is not cached.
+    let listener;
+    const offlineEngine = {
+      registry: sampleRegistry(),
+      plan: () => ({ categories: ["search"], services: 1 }),
+      start: (o, l) => { listener = l; return { stop() {} }; },
+    };
+    const html = pageHtml();
+    document.documentElement.innerHTML = html.slice(html.indexOf("<head>"), html.lastIndexOf("</body>") + "</body>".length);
+    mountApp(document, document.querySelector('[data-section="services"]'), { engine: offlineEngine });
+    listener({ type: "end", stopped: false, offline: true });
+    expect(sessionStorage.getItem(RUN_CACHE_KEY)).toBeNull();
+
+    // Complete a normal run, then verify wrong scope clears data-cached-run and starts fresh.
+    const done = mount();
+    done.timers.flush();
+    expect(sessionStorage.getItem(RUN_CACHE_KEY)).not.toBeNull();
+
+    document.documentElement.setAttribute("data-cached-run", "");
+    const demoRun = mount({ demo: true });
+    expect(document.documentElement.hasAttribute("data-cached-run")).toBe(false);
+    expect(demoRun.app.results().ended).toBe(false);
+    expect(demoRun.$("#splash").hidden).toBe(false);
+
+    // Reload navigation bypasses cache and removes data-cached-run.
+    const origGetEntries = window.performance.getEntriesByType;
+    window.performance.getEntriesByType = () => [{ type: "reload" }];
+    try {
+      document.documentElement.setAttribute("data-cached-run", "");
+      const reloaded = mount();
+      expect(document.documentElement.hasAttribute("data-cached-run")).toBe(false);
+      expect(reloaded.app.results().ended).toBe(false);
+      expect(reloaded.$("#splash").hidden).toBe(false);
+    } finally {
+      window.performance.getEntriesByType = origGetEntries;
+    }
   });
 });

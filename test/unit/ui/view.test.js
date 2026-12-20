@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
 import {
-  VERDICT_LOOK, applyEvent, band, cardLabel, countryFlag, createResults, formatLocation, hasClientBlocked, isHost,
-  joinNames, monogram, parseHosts, servicesOf, sortPlanes, summarize, summaryKey,
+  VERDICT_LOOK, applyEvent, band, cardLabel, countryFlag, createResults, deserializeResults, formatLocation,
+  hasClientBlocked, isHost, joinNames, monogram, parseHosts, serializeResults, servicesOf, sortPlanes,
+  summarize, summaryKey,
 } from "../../../src/ui/view.js";
 import { sampleRegistry } from "../../../src/ui/sample-registry.js";
 
@@ -173,5 +174,78 @@ describe("offline and sampled totals", () => {
     expect(formatLocation({ city: "Testville", region: null, country: "US" }))
       .toBe("Testville, US");
     expect(formatLocation(null)).toBe("");
+  });
+});
+
+describe("results serialization", () => {
+  it("round-trips a results object through JSON preserving Maps and metadata", () => {
+    const results = createResults(["games", "dev"], 3);
+    applyEvent(results, { type: "baseline", r0: 41.5, intercepted: true, udp: "ok" });
+    applyEvent(results, { type: "category", state: state("games", 2, 2, "mostly_blocked", true) });
+    applyEvent(results, {
+      type: "service",
+      service: "steam",
+      category: "games",
+      planes: [{ plane: "web", host: "store.steampowered.com", outcome: "fail", t_ms: 12 }],
+      verdict: { verdict: "blocked", reason: "blocked_here", excluded: false, confidence: "high" },
+    });
+    applyEvent(results, {
+      type: "service",
+      service: "custom:example.org",
+      category: "custom",
+      planes: [],
+      verdict: { verdict: "ok", reason: "reachable", excluded: false, confidence: "high" },
+    });
+    applyEvent(results, { type: "end", stopped: false, offline: false });
+
+    const serialized = serializeResults(results);
+    expect(serialized.v).toBe(1);
+    expect(Array.isArray(serialized.categories)).toBe(true);
+    expect(Array.isArray(serialized.services)).toBe(true);
+
+    const parsed = JSON.parse(JSON.stringify(serialized));
+    const restored = deserializeResults(parsed);
+    expect(restored.categories).toBeInstanceOf(Map);
+    expect(restored.services).toBeInstanceOf(Map);
+    expect(restored).toEqual(results);
+    expect(restored.categories.get("dev")).toBeNull();
+
+    // Mutating the restored copy does not affect the serialized input.
+    restored.custom.push("custom:other.org");
+    restored.services.get("steam").planes.push({ plane: "api" });
+    expect(parsed.custom).toEqual(["custom:example.org"]);
+    expect(parsed.services[0][1].planes).toHaveLength(1);
+  });
+
+  it("returns null for invalid inputs", () => {
+    expect(serializeResults(null)).toBeNull();
+    expect(serializeResults({ categories: [], services: [] })).toBeNull();
+
+    const valid = { v: 1, categories: [], services: [], custom: [], checked: 0, total: 0 };
+    const badInputs = [
+      null,
+      undefined,
+      "string",
+      42,
+      [],
+      {},
+      { ...valid, v: 2 },
+      { ...valid, v: undefined },
+      { ...valid, categories: "not-array" },
+      { ...valid, services: {} },
+      { ...valid, checked: -1 },
+      { ...valid, total: Number.NaN },
+      { ...valid, custom: [123] },
+      { ...valid, categories: [["games"]] },
+      { ...valid, categories: [[1, null]] },
+      { ...valid, categories: [["games", { label: "bogus", n: 1, k: 0, lo: 0, hi: 1 }]] },
+      { ...valid, categories: [["games", { label: "mostly_open", n: "x", k: 0, lo: 0, hi: 1 }]] },
+      { ...valid, services: [["steam", null]] },
+      { ...valid, services: [["steam", { category: "games", planes: "bad", verdict: { verdict: "ok" } }]] },
+      { ...valid, services: [["steam", { category: "games", planes: [], verdict: { verdict: "nope" } }]] },
+    ];
+    for (const input of badInputs) {
+      expect(deserializeResults(input), JSON.stringify(input)).toBeNull();
+    }
   });
 });
