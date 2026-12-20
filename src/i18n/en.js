@@ -83,6 +83,7 @@ export default {
   "hint.fast_fail": "Refused at once",
   "hint.dns_silent": "Possibly a name lookup block",
   "hint.silent_drop": "Possibly dropped silently",
+  "hint.client_blocked": "Possibly blocked by an ad blocker or tracking protection",
   "reason.not_tested": "Not checked yet",
   "reason.reachable": "Every part answered",
   "reason.runner_blocked": "Works here, though our outside check could not reach it",

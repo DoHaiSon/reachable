@@ -12,6 +12,7 @@ export const MIN_TIMEOUT_MS = 3000;
 export const MAX_TIMEOUT_MS = 12000;
 export const TIMEOUT_FACTOR = 6;
 export const DNS_SILENT_MS = 8000;
+export const CLIENT_BLOCK_MS = 15;
 export const RETRY_DELAY_MS = 300;
 
 /**
@@ -40,7 +41,8 @@ export function timeoutFor(r0) {
  * Parameters
  * ----------
  * result
- *     Probe result with outcome ("ok", "fail" or "timeout") and t_ms.
+ *     Probe result with outcome ("ok", "fail" or "timeout"), t_ms and optional
+ *     client_blocked flag.
  * timeout
  *     Timeout the probe ran with, in milliseconds. A failure reported at or
  *     after it is read as a timeout.
@@ -48,12 +50,14 @@ export function timeoutFor(r0) {
  * Returns
  * -------
  * "silent_drop" for a timeout, "dns_silent" for a failure at 8000 ms or later,
- * "fast_fail" for any earlier failure, null when the probe passed.
+ * "client_blocked" when flagged as blocked inside the browser, "fast_fail"
+ * for any earlier failure, null when the probe passed.
  */
 export function hintFor(result, timeout) {
   if (!result || result.outcome === "ok") return null;
   if (result.outcome === "timeout") return "silent_drop";
   if (Number.isFinite(timeout) && result.t_ms >= timeout) return "silent_drop";
   if (result.t_ms >= DNS_SILENT_MS) return "dns_silent";
+  if (result.client_blocked) return "client_blocked";
   return "fast_fail";
 }

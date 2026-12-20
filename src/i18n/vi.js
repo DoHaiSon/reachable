@@ -83,6 +83,7 @@ export default {
   "hint.fast_fail": "Bị từ chối ngay",
   "hint.dns_silent": "Có thể bị chặn ở bước tra tên miền",
   "hint.silent_drop": "Có thể bị bỏ gói âm thầm",
+  "hint.client_blocked": "Có thể bị chặn bởi trình chặn quảng cáo hoặc bảo vệ theo dõi",
   "reason.not_tested": "Chưa kiểm tra",
   "reason.reachable": "Mọi phần đều trả lời",
   "reason.runner_blocked": "Vào được ở đây, dù kiểm tra bên ngoài của chúng tôi không vào được",
