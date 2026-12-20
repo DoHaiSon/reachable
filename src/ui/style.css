@@ -17,8 +17,9 @@
   --accent-text: #ffffff;
   --border: rgba(60, 60, 67, 0.18);
   --border-strong: rgba(60, 60, 67, 0.32);
-  --logo-plate: #0a7cff;
+  --logo-plate: #161b24;
   --logo-ink: #ffffff;
+  --logo-accent: #34d399;
 
   --glass-blur: 22px;
   --glass-saturate: 180%;
@@ -224,7 +225,10 @@ a { color: var(--accent); }
   white-space: nowrap;
 }
 .logo .logo-plate { fill: var(--logo-plate); }
-.logo .logo-ink { fill: none; stroke: var(--logo-ink); stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round; }
+.logo .logo-rim { fill: none; stroke: var(--logo-ink); stroke-opacity: 0.16; stroke-width: 1; }
+.logo .logo-ink { fill: none; stroke: var(--logo-ink); stroke-width: 2.5; stroke-linecap: round; }
+.logo .logo-accent { fill: var(--logo-accent); }
+.logo .logo-accent-stroke { fill: none; stroke: var(--logo-accent); stroke-width: 2.5; stroke-linecap: round; }
 .mainnav { display: flex; gap: 4px; margin-inline: auto; }
 .navlink {
   display: inline-flex;
