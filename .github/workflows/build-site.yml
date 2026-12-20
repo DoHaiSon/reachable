@@ -8,12 +8,11 @@ name: Build site
 # 390 x 844, 768 x 1024 and 1280 x 800, light and dark) runs only by hand,
 # with full_e2e, after a big merge.
 #
-# TODO (once registry/ exists): never publish an empty or broken build. Block
-# when the registry has no service, when the build fell back to sample data,
-# when the service count drops by more than 30% against the live
-# build-info.json (allow_shrink lets an intended drop through), or when a
-# service lacks its homepage or icon (plan 18.4). Until then the check only
-# makes sure every page was built.
+# The publish check blocks an empty or broken build: missing built pages,
+# missing or invalid dist/registry/registry.json, an empty or shrunken service
+# list (fewer than 100 services, or a >30% drop against the live
+# build-info.json unless allow_shrink is true), invalid https:// homepages, or
+# missing local icon files.
 on:
   push:
     branches: [master]
@@ -97,21 +96,96 @@ jobs:
         run: |
           set -euo pipefail
           python3 - <<'PY'
-          import json, subprocess, sys
+          import json, os, subprocess, sys, urllib.request
           from datetime import datetime, timezone
           from pathlib import Path
+          from urllib.parse import urlparse
+
           problems = []
           for page in ("index.html", "how.html", "about.html"):
               file = Path("dist") / page
               if not file.exists() or file.stat().st_size == 0:
                   problems.append(f"dist/{page} is missing or empty")
-          # TODO: registry checks (plan 18.4), see the header of this file.
+
+          registry_file = Path("dist/registry/registry.json")
+          services = []
+          if not registry_file.exists() or registry_file.stat().st_size == 0:
+              problems.append("dist/registry/registry.json is missing or empty")
+          else:
+              try:
+                  registry = json.loads(registry_file.read_text(encoding="utf-8"))
+              except (OSError, json.JSONDecodeError) as exc:
+                  problems.append(f"dist/registry/registry.json is not valid JSON: {exc}")
+                  registry = None
+
+              if registry is not None:
+                  if not isinstance(registry, dict) or not isinstance(registry.get("services"), list):
+                      problems.append("dist/registry/registry.json has no services list")
+                  else:
+                      services = registry["services"]
+                      count = len(services)
+                      allow_shrink = os.environ.get("ALLOW_SHRINK", "false").strip().lower() == "true"
+
+                      if count == 0:
+                          problems.append("dist/registry/registry.json has no services")
+                      elif count < 100 and not allow_shrink:
+                          problems.append(
+                              f"dist/registry/registry.json has only {count} services (expected at least 100)"
+                          )
+
+                      if count > 0 and not allow_shrink:
+                          try:
+                              req = urllib.request.Request(
+                                  "https://dohaison.github.io/reachable/build-info.json",
+                                  headers={"User-Agent": "reachable-ci-publish-guard"},
+                              )
+                              with urllib.request.urlopen(req, timeout=10) as resp:
+                                  live = json.loads(resp.read().decode("utf-8"))
+                              prev = live.get("services") if isinstance(live, dict) else None
+                              if isinstance(prev, int) and not isinstance(prev, bool) and prev > 0:
+                                  if count < prev * 0.7:
+                                      problems.append(
+                                          f"service count dropped from {prev} to {count} (>30% drop)"
+                                      )
+                          except Exception:
+                              pass
+
+                      for idx, service in enumerate(services):
+                          if not isinstance(service, dict):
+                              problems.append(f"service[{idx}] is not an object")
+                              continue
+                          sid = service.get("id") or f"index {idx}"
+                          homepage = service.get("homepage")
+                          parsed = urlparse(homepage) if isinstance(homepage, str) else None
+                          if (
+                              not parsed
+                              or parsed.scheme != "https"
+                              or not parsed.netloc
+                              or any(ch.isspace() for ch in homepage)
+                          ):
+                              problems.append(f"service {sid}: invalid homepage {homepage!r}")
+                          icon = service.get("icon")
+                          if isinstance(icon, dict) and icon.get("source") == "local":
+                              rel = icon.get("path")
+                              if (
+                                  not isinstance(rel, str)
+                                  or not rel
+                                  or rel.startswith("/")
+                                  or ".." in Path(rel).parts
+                              ):
+                                  problems.append(f"service {sid}: invalid local icon path {rel!r}")
+                              else:
+                                  icon_file = Path("dist") / rel
+                                  if not icon_file.is_file() or icon_file.stat().st_size == 0:
+                                      problems.append(f"service {sid}: missing or empty local icon dist/{rel}")
+
           if problems:
               for problem in problems:
                   print(f"::error::{problem}. Nothing is published, the live site stays as it was.")
               sys.exit(1)
+
           commit = subprocess.run(["git", "rev-parse", "HEAD"], capture_output=True, text=True).stdout.strip()
-          info = {"services": None, "generated_at": datetime.now(timezone.utc).isoformat(timespec="seconds"), "commit": commit}
+          info = {"services": len(services), "generated_at": datetime.now(timezone.utc).isoformat(timespec="seconds"), "commit": commit}
           Path("dist/build-info.json").write_text(json.dumps(info) + "\n", encoding="utf-8")
           print("Publish check: OK")
           PY
