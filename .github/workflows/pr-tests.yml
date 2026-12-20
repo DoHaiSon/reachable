@@ -3,7 +3,7 @@ name: PR tests
 # Runs on pull requests to master that change the site, registry, or tools:
 # unit tests, a Vite build, and Python tools/registry checks (no Playwright,
 # to save Actions quota; E2E runs locally and via manual "Build site" with
-# full_e2e). Pull requests that only touch spikes/, docs/ or Markdown files
+# full_e2e). Pull requests that only touch docs/ or Markdown files
 # run nothing. Nothing is deployed and the token can only read.
 on:
   pull_request:
