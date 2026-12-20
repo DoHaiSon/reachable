@@ -1,0 +1,309 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="720" height="230" viewBox="0 0 720 230" role="img" aria-labelledby="how-pipe-title">
+  <title id="how-pipe-title">How Reachable probes your network</title>
+  <defs>
+    <pattern id="how-grid" width="22" height="22" patternUnits="userSpaceOnUse">
+      <circle class="vd-grid-dot" cx="11" cy="11" r="1"/>
+    </pattern>
+  </defs>
+  <style>
+    .vd-card { fill: #ffffff; stroke: rgba(60, 60, 67, 0.18); stroke-width: 1.25; }
+    .vd-grid-dot { fill: rgba(60, 60, 67, 0.14); }
+    .vd-halo { transform-box: fill-box; transform-origin: center; opacity: 0.1; }
+    .vd-halo-accent { fill: #0060d0; animation: vd-halo-breathe 4.5s ease-in-out infinite; }
+    .vd-halo-ok { fill: #1a7f37; animation: vd-halo-breathe 4.5s ease-in-out 2.2s infinite; }
+    .vd-node { fill: #ffffff; stroke: rgba(60, 60, 67, 0.32); stroke-width: 1.5; }
+    .vd-probe-card { stroke: rgba(0, 96, 208, 0.35); }
+    .vd-verdict-card { stroke: rgba(26, 127, 55, 0.40); }
+    .vd-divider { stroke: rgba(60, 60, 67, 0.18); stroke-width: 1.25; }
+    .vd-win-dot { opacity: 0.85; }
+    .vd-win-r { fill: #c4251a; }
+    .vd-win-y { fill: #9a5800; }
+    .vd-win-g { fill: #1a7f37; }
+    .vd-rail { fill: none; stroke: rgba(60, 60, 67, 0.32); stroke-width: 1.6; stroke-linecap: round; }
+    .vd-dash {
+      fill: none;
+      stroke: #0060d0;
+      stroke-width: 1.8;
+      stroke-linecap: round;
+      stroke-dasharray: 5 7;
+      opacity: 0.55;
+      animation: vd-dash-flow 1.4s linear infinite;
+    }
+    .vd-flow-b, .vd-flow-e { stroke: #1a7f37; animation-duration: 1.15s; }
+    .vd-flow-c, .vd-flow-f { stroke: #7a3fd1; animation-duration: 1.65s; }
+    .vd-packet {
+      fill: none;
+      stroke-width: 6.5;
+      stroke-linecap: round;
+      stroke-dasharray: 0.5 99.5;
+      animation: vd-pkt-travel 2.6s cubic-bezier(0.35, 0, 0.25, 1) infinite;
+    }
+    .vd-pkt-a { stroke: #0060d0; animation-delay: 0s; }
+    .vd-pkt-b { stroke: #1a7f37; animation-delay: -0.9s; }
+    .vd-pkt-c { stroke: #7a3fd1; animation-delay: -1.7s; }
+    .vd-pkt-d { stroke: #0060d0; animation-delay: -0.5s; }
+    .vd-pkt-e { stroke: #1a7f37; animation-delay: -1.4s; }
+    .vd-pkt-f { stroke: #7a3fd1; animation-delay: -2.1s; }
+    .vd-pulse-ring {
+      fill: none;
+      stroke: #0060d0;
+      stroke-width: 1.6;
+      transform-box: fill-box;
+      transform-origin: center;
+      opacity: 0;
+      animation: vd-ring-out 2.8s ease-out infinite;
+    }
+    .vd-ring-delay { animation-delay: 1.4s; }
+    .vd-arc { fill: none; stroke: #0060d0; stroke-width: 2.2; stroke-linecap: round; opacity: 0.28; }
+    .vd-arc-1 { animation: vd-fade-pulse 2s ease-in-out 0.25s infinite; }
+    .vd-arc-2 { animation: vd-fade-pulse 2s ease-in-out infinite; }
+    .vd-core-dot, .vd-dot-accent { fill: #0060d0; }
+    .vd-dot-ok { fill: #1a7f37; }
+    .vd-dot-region { fill: #7a3fd1; }
+    .vd-dot-partial { fill: #9a5800; }
+    .vd-dot-blocked { fill: #c4251a; }
+    .vd-icon-bg { stroke: none; }
+    .vd-bg-accent { fill: rgba(0, 96, 208, 0.13); }
+    .vd-bg-ok { fill: rgba(26, 127, 55, 0.13); }
+    .vd-bg-region { fill: rgba(122, 63, 209, 0.13); }
+    .vd-radar-ring {
+      fill: none;
+      stroke: #0060d0;
+      stroke-width: 1.5;
+      transform-box: fill-box;
+      transform-origin: center;
+      opacity: 0;
+      animation: vd-ring-out 2.2s ease-out infinite;
+    }
+    .vd-radar-2 { animation-delay: 1.1s; }
+    .vd-bar {
+      fill: #1a7f37;
+      transform-box: fill-box;
+      transform-origin: center bottom;
+      animation: vd-bar-eq 1.6s ease-in-out infinite;
+    }
+    .vd-bar-2 { animation-delay: -0.45s; animation-duration: 1.35s; }
+    .vd-bar-3 { animation-delay: -0.9s; animation-duration: 1.8s; }
+    .vd-bar-4 { animation-delay: -1.2s; animation-duration: 1.45s; }
+    .vd-globe-wire { fill: none; stroke: #7a3fd1; stroke-width: 1.4; }
+    .vd-dns-spin {
+      transform-box: fill-box;
+      transform-origin: center;
+      animation: vd-spin 5.5s linear infinite;
+    }
+    .vd-anchor { fill: rgba(0, 0, 0, 0); }
+    .vd-node-title {
+      fill: #1c1c1e;
+      font-family: -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      font-size: 12px;
+      font-weight: 700;
+    }
+    .vd-probe-title {
+      fill: #1c1c1e;
+      font-family: -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      font-size: 12.5px;
+      font-weight: 600;
+    }
+    .vd-probe-sub {
+      fill: #55555c;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 9.8px;
+    }
+    .vd-vlabel {
+      fill: #1c1c1e;
+      font-family: -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      font-size: 10.5px;
+      font-weight: 600;
+    }
+    .vd-vrow { opacity: 0.08; stroke-width: 1; animation: vd-row-cycle 6s ease-in-out infinite; }
+    .vd-vrow-1 { fill: rgba(26, 127, 55, 0.20); stroke: rgba(26, 127, 55, 0.45); animation-delay: 0s; }
+    .vd-vrow-2 { fill: rgba(122, 63, 209, 0.20); stroke: rgba(122, 63, 209, 0.45); animation-delay: 1.5s; }
+    .vd-vrow-3 { fill: rgba(154, 88, 0, 0.20); stroke: rgba(154, 88, 0, 0.45); animation-delay: 3s; }
+    .vd-vrow-4 { fill: rgba(196, 37, 26, 0.20); stroke: rgba(196, 37, 26, 0.45); animation-delay: 4.5s; }
+    .vd-vdot { opacity: 0.35; animation: vd-dot-cycle 6s ease-in-out infinite; }
+    .vd-cyc-1 { animation-delay: 0s; }
+    .vd-cyc-2 { animation-delay: 1.5s; }
+    .vd-cyc-3 { animation-delay: 3s; }
+    .vd-cyc-4 { animation-delay: 4.5s; }
+
+    @media (prefers-color-scheme: dark) {
+      .vd-card { fill: #1c1c1e; stroke: rgba(235, 235, 245, 0.16); }
+      .vd-grid-dot { fill: rgba(235, 235, 245, 0.13); }
+      .vd-halo-accent { fill: #4da3ff; }
+      .vd-halo-ok { fill: #4fd08a; }
+      .vd-node { fill: #1c1c1e; stroke: rgba(235, 235, 245, 0.30); }
+      .vd-probe-card { stroke: rgba(77, 163, 255, 0.40); }
+      .vd-verdict-card { stroke: rgba(79, 208, 138, 0.42); }
+      .vd-divider { stroke: rgba(235, 235, 245, 0.16); }
+      .vd-win-r { fill: #ff7a6e; }
+      .vd-win-y { fill: #ffa057; }
+      .vd-win-g { fill: #4fd08a; }
+      .vd-rail { stroke: rgba(235, 235, 245, 0.30); }
+      .vd-dash { stroke: #4da3ff; }
+      .vd-flow-b, .vd-flow-e { stroke: #4fd08a; }
+      .vd-flow-c, .vd-flow-f { stroke: #b9a0ff; }
+      .vd-pkt-a, .vd-pkt-d { stroke: #4da3ff; }
+      .vd-pkt-b, .vd-pkt-e { stroke: #4fd08a; }
+      .vd-pkt-c, .vd-pkt-f { stroke: #b9a0ff; }
+      .vd-pulse-ring, .vd-arc, .vd-radar-ring { stroke: #4da3ff; }
+      .vd-core-dot, .vd-dot-accent { fill: #4da3ff; }
+      .vd-dot-ok, .vd-bar { fill: #4fd08a; }
+      .vd-dot-region { fill: #b9a0ff; }
+      .vd-dot-partial { fill: #ffa057; }
+      .vd-dot-blocked { fill: #ff7a6e; }
+      .vd-bg-accent { fill: rgba(77, 163, 255, 0.16); }
+      .vd-bg-ok { fill: rgba(79, 208, 138, 0.16); }
+      .vd-bg-region { fill: rgba(185, 160, 255, 0.16); }
+      .vd-globe-wire { stroke: #b9a0ff; }
+      .vd-node-title, .vd-probe-title, .vd-vlabel { fill: #f2f2f7; }
+      .vd-probe-sub { fill: #a1a1aa; }
+      .vd-vrow-1 { fill: rgba(79, 208, 138, 0.20); stroke: rgba(79, 208, 138, 0.45); }
+      .vd-vrow-2 { fill: rgba(185, 160, 255, 0.20); stroke: rgba(185, 160, 255, 0.45); }
+      .vd-vrow-3 { fill: rgba(255, 160, 87, 0.20); stroke: rgba(255, 160, 87, 0.45); }
+      .vd-vrow-4 { fill: rgba(255, 122, 110, 0.20); stroke: rgba(255, 122, 110, 0.45); }
+    }
+
+    @keyframes vd-dash-flow {
+      from { stroke-dashoffset: 24; }
+      to { stroke-dashoffset: 0; }
+    }
+    @keyframes vd-pkt-travel {
+      from { stroke-dashoffset: 100; }
+      to { stroke-dashoffset: 0; }
+    }
+    @keyframes vd-ring-out {
+      0% { transform: scale(0.45); opacity: 0.8; }
+      100% { transform: scale(1.75); opacity: 0; }
+    }
+    @keyframes vd-fade-pulse {
+      0%, 100% { opacity: 0.35; }
+      50% { opacity: 1; }
+    }
+    @keyframes vd-halo-breathe {
+      0%, 100% { transform: scale(0.96); opacity: 0.07; }
+      50% { transform: scale(1.03); opacity: 0.16; }
+    }
+    @keyframes vd-bar-eq {
+      0%, 100% { transform: scaleY(0.35); }
+      50% { transform: scaleY(1); }
+    }
+    @keyframes vd-spin {
+      from { transform: rotate(0deg); }
+      to { transform: rotate(360deg); }
+    }
+    @keyframes vd-row-cycle {
+      0%, 4% { opacity: 0.08; }
+      8%, 22% { opacity: 1; }
+      26%, 100% { opacity: 0.08; }
+    }
+    @keyframes vd-dot-cycle {
+      0%, 4% { opacity: 0.32; }
+      8%, 22% { opacity: 1; }
+      26%, 100% { opacity: 0.32; }
+    }
+  </style>
+
+  <rect class="vd-card" x="1" y="1" width="718" height="228" rx="20"/>
+  <rect x="1" y="1" width="718" height="228" rx="20" fill="url(#how-grid)"/>
+
+  <g transform="translate(0 10)">
+    <g transform="translate(85 105)"><circle class="vd-halo vd-halo-accent" cx="0" cy="0" r="56"/></g>
+    <g transform="translate(635 105)"><circle class="vd-halo vd-halo-ok" cx="0" cy="0" r="56"/></g>
+
+    <path class="vd-rail" d="M150 105 C194 105 198 42 242 42"/>
+    <path class="vd-dash vd-flow-a" d="M150 105 C194 105 198 42 242 42"/>
+    <path class="vd-packet vd-pkt-a" pathLength="100" d="M150 105 C194 105 198 42 242 42"/>
+
+    <path class="vd-rail" d="M150 105 L242 105"/>
+    <path class="vd-dash vd-flow-b" d="M150 105 L242 105"/>
+    <path class="vd-packet vd-pkt-b" pathLength="100" d="M150 105 L242 105"/>
+
+    <path class="vd-rail" d="M150 105 C194 105 198 168 242 168"/>
+    <path class="vd-dash vd-flow-c" d="M150 105 C194 105 198 168 242 168"/>
+    <path class="vd-packet vd-pkt-c" pathLength="100" d="M150 105 C194 105 198 168 242 168"/>
+
+    <path class="vd-rail" d="M478 42 C522 42 526 105 570 105"/>
+    <path class="vd-dash vd-flow-d" d="M478 42 C522 42 526 105 570 105"/>
+    <path class="vd-packet vd-pkt-d" pathLength="100" d="M478 42 C522 42 526 105 570 105"/>
+
+    <path class="vd-rail" d="M478 105 L570 105"/>
+    <path class="vd-dash vd-flow-e" d="M478 105 L570 105"/>
+    <path class="vd-packet vd-pkt-e" pathLength="100" d="M478 105 L570 105"/>
+
+    <path class="vd-rail" d="M478 168 C522 168 526 105 570 105"/>
+    <path class="vd-dash vd-flow-f" d="M478 168 C522 168 526 105 570 105"/>
+    <path class="vd-packet vd-pkt-f" pathLength="100" d="M478 168 C522 168 526 105 570 105"/>
+
+    <g class="vd-browser-node">
+      <rect class="vd-node" x="20" y="54" width="130" height="102" rx="16"/>
+      <line class="vd-divider" x1="20" y1="74" x2="150" y2="74"/>
+      <circle class="vd-win-dot vd-win-r" cx="35" cy="64" r="2.6"/>
+      <circle class="vd-win-dot vd-win-y" cx="44" cy="64" r="2.6"/>
+      <circle class="vd-win-dot vd-win-g" cx="53" cy="64" r="2.6"/>
+      <g transform="translate(85 103)">
+        <circle class="vd-pulse-ring" cx="0" cy="0" r="14"/>
+        <circle class="vd-pulse-ring vd-ring-delay" cx="0" cy="0" r="14"/>
+        <path class="vd-arc vd-arc-1" d="M-12 -6a16 16 0 0 1 24 0"/>
+        <path class="vd-arc vd-arc-2" d="M-7.5 0a10 10 0 0 1 15 0"/>
+        <circle class="vd-core-dot" cx="0" cy="6" r="4"/>
+      </g>
+      <text x="85" y="140" text-anchor="middle" class="vd-node-title">Your Browser</text>
+    </g>
+
+    <g class="vd-probe-group">
+      <rect class="vd-node vd-probe-card" x="242" y="18" width="236" height="48" rx="12"/>
+      <g transform="translate(268 42)">
+        <circle class="vd-icon-bg vd-bg-accent" cx="0" cy="0" r="14"/>
+        <circle class="vd-radar-ring" cx="0" cy="0" r="9"/>
+        <circle class="vd-radar-ring vd-radar-2" cx="0" cy="0" r="9"/>
+        <circle class="vd-dot-accent" cx="0" cy="0" r="3.2"/>
+      </g>
+      <text x="292" y="39" class="vd-probe-title">Baseline + .invalid</text>
+      <text x="292" y="54" class="vd-probe-sub">4 hosts · RFC 6761 canary</text>
+    </g>
+
+    <g class="vd-probe-group">
+      <rect class="vd-node vd-probe-card" x="242" y="81" width="236" height="48" rx="12"/>
+      <rect class="vd-icon-bg vd-bg-ok" x="254" y="91" width="28" height="28" rx="8"/>
+      <g transform="translate(260 112)"><rect class="vd-bar vd-bar-1" x="0" y="-14" width="3" height="14" rx="1.5"/></g>
+      <g transform="translate(265 112)"><rect class="vd-bar vd-bar-2" x="0" y="-14" width="3" height="14" rx="1.5"/></g>
+      <g transform="translate(270 112)"><rect class="vd-bar vd-bar-3" x="0" y="-14" width="3" height="14" rx="1.5"/></g>
+      <g transform="translate(275 112)"><rect class="vd-bar vd-bar-4" x="0" y="-14" width="3" height="14" rx="1.5"/></g>
+      <text x="292" y="102" class="vd-probe-title">187 Services</text>
+      <text x="292" y="117" class="vd-probe-sub">HTTPS / WSS / UDP</text>
+    </g>
+
+    <g class="vd-probe-group">
+      <rect class="vd-node vd-probe-card" x="242" y="144" width="236" height="48" rx="12"/>
+      <g transform="translate(268 168)">
+        <circle class="vd-icon-bg vd-bg-region" cx="0" cy="0" r="14"/>
+        <circle class="vd-globe-wire" cx="0" cy="0" r="8.5"/>
+        <ellipse class="vd-globe-wire" cx="0" cy="0" rx="4" ry="8.5"/>
+        <line class="vd-globe-wire" x1="-8.5" y1="0" x2="8.5" y2="0"/>
+        <g class="vd-dns-spin">
+          <circle class="vd-anchor" cx="-11" cy="0" r="2.5"/>
+          <circle class="vd-dot-region" cx="11" cy="0" r="2.5"/>
+        </g>
+      </g>
+      <text x="292" y="165" class="vd-probe-title">DoH + Region Policy</text>
+      <text x="292" y="180" class="vd-probe-sub">Cloudflare · Google · AliDNS</text>
+    </g>
+
+    <g class="vd-verdict-node">
+      <rect class="vd-node vd-verdict-card" x="570" y="42" width="130" height="126" rx="16"/>
+      <rect class="vd-vrow vd-vrow-1" x="582" y="56" width="106" height="17" rx="8.5"/>
+      <circle class="vd-vdot vd-cyc-1 vd-dot-ok" cx="593" cy="64.5" r="3.6"/>
+      <text x="603" y="68.5" class="vd-vlabel">OK</text>
+      <rect class="vd-vrow vd-vrow-2" x="582" y="76" width="106" height="17" rx="8.5"/>
+      <circle class="vd-vdot vd-cyc-2 vd-dot-region" cx="593" cy="84.5" r="3.6"/>
+      <text x="603" y="88.5" class="vd-vlabel">Region</text>
+      <rect class="vd-vrow vd-vrow-3" x="582" y="96" width="106" height="17" rx="8.5"/>
+      <circle class="vd-vdot vd-cyc-3 vd-dot-partial" cx="593" cy="104.5" r="3.6"/>
+      <text x="603" y="108.5" class="vd-vlabel">Partial</text>
+      <rect class="vd-vrow vd-vrow-4" x="582" y="116" width="106" height="17" rx="8.5"/>
+      <circle class="vd-vdot vd-cyc-4 vd-dot-blocked" cx="593" cy="124.5" r="3.6"/>
+      <text x="603" y="128.5" class="vd-vlabel">Blocked</text>
+      <text x="635" y="153" text-anchor="middle" class="vd-node-title">Smart Verdict</text>
+    </g>
+  </g>
+</svg>
