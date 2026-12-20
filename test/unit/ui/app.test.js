@@ -72,6 +72,10 @@ describe("check page", () => {
     expect(html).not.toContain("data-run=");
     expect(html).toContain('<symbol id="i-blocked"');
     expect(html).toContain('<symbol id="i-warn"');
+    expect(html).toContain('<symbol id="i-cat_social"');
+    expect(html).toContain('<symbol id="i-cat_vn_public"');
+    expect(html).toContain('<symbol id="i-copy"');
+    expect(html).toContain('<symbol id="i-ping"');
     const how = pageHtml("how.html");
     expect(how).not.toContain('id="home"');
     expect(how).not.toContain('class="sprite"');
@@ -81,8 +85,12 @@ describe("check page", () => {
     const { app, timers, $, $$ } = mount();
     expect($(".results")).not.toBeNull();
     expect($$(".cat-card")).toHaveLength(18);
+    expect($$(".cat-card .cat-icon")).toHaveLength(18);
+    expect($('.cat-card[data-cat="games"] .cat-icon use').getAttribute("href")).toBe("#i-cat_games");
     expect($$(".cat-card").every((c) => c.dataset.label === "waiting")).toBe(true);
     expect($(".summary-line").textContent).toBe("Checking your network…");
+    expect($(".worker-anim .worker-svg")).not.toBeNull();
+    expect($(".results").dataset.phase).toBe("running");
     expect($(".ip-bar").hidden).toBe(true);
     timers.step(6);
     expect(app.results().checked).toBe(5);
@@ -95,7 +103,9 @@ describe("check page", () => {
     expect(games.dataset.label).toBe("mostly_blocked");
     expect(games.querySelector(".badge").textContent).toBe("Mostly blocked");
     expect(games.querySelector(".band").getAttribute("aria-label")).toMatch(/^Blocked share \d+% to \d+%$/);
-    expect($(".summary-line").textContent).toMatch(/^This network blocks .*Games.* and lets .* through\.$/);
+    expect($(".summary-line").textContent).toMatch(/^\d+ of \d+ services reachable, \d+ blocked$/);
+    expect($(".summary-stats .badge")).not.toBeNull();
+    expect($(".results").dataset.phase).toBe("done");
     expect($(".summary-actions .btn.primary").hidden).toBe(false);
     expect($(".summary-actions .btn.primary").textContent).toBe("Check again");
   });
@@ -114,6 +124,8 @@ describe("check page", () => {
     const panel = app.panel;
     expect(panel.open).toBe(true);
     expect(panel.querySelector(".sheet-title").textContent).toBe("Social");
+    expect(panel.querySelector(".sheet-cat-icon").hidden).toBe(false);
+    expect(panel.querySelector(".sheet-cat-icon use").getAttribute("href")).toBe("#i-cat_social");
     const fb = panel.querySelector('.tile[data-service="facebook"] .tile-link');
     expect(fb.getAttribute("href")).toBe("https://www.facebook.com/");
     expect(fb.getAttribute("target")).toBe("_blank");
@@ -125,10 +137,12 @@ describe("check page", () => {
     expect(panel.querySelector(".panel-note")).toBeNull();
     panel.querySelector('.tile[data-service="facebook"] .tile-info').click();
     expect(panel.querySelector(".sheet-title").textContent).toBe("Facebook");
+    expect(panel.querySelector(".sheet-cat-icon").hidden).toBe(true);
     expect(panel.querySelector(".sheet-back").hidden).toBe(false);
     expect(panel.querySelector(".reason").textContent).toBe("No part answered here, but it works from elsewhere");
     const parts = [...panel.querySelectorAll(".plane-name")].map((n) => n.textContent);
     expect(parts).toEqual(["Website", "Sign in"]);
+    expect(panel.querySelector(".plane-host").textContent).toMatch(/\./);
     expect(panel.querySelector(".plane .badge").textContent).toMatch(/^Failed after \d+ ms$/);
     panel.querySelector(".sheet-back").click();
     expect(panel.querySelector(".sheet-title").textContent).toBe("Social");
@@ -211,13 +225,32 @@ describe("check page", () => {
     // Probes run while IP lookup is still pending.
     timers.flush();
     expect($(".summary-actions .btn.primary").hidden).toBe(false);
-    resolveIp({ ok: true, ip: "203.0.113.42", country: "VN", city: "Ho Chi Minh City", asn: "7552", org: "Example ISP" });
+    resolveIp({
+      ok: true, ip: "203.0.113.42", type: "IPv4", country: "VN", countryName: "Vietnam",
+      region: "Ho Chi Minh", city: "Ho Chi Minh City", asn: "7552", org: "Example ISP",
+      timezone: "Asia/Ho_Chi_Minh",
+    });
     await Promise.resolve();
     await Promise.resolve();
     expect($(".ip-bar").dataset.state).toBe("ready");
     expect($(".ip-addr").textContent).toBe("203.0.113.42");
-    expect($(".ip-bar").textContent).toContain("Ho Chi Minh City, VN");
-    expect($(".ip-bar").textContent).toContain("Example ISP (AS7552)");
+    expect($(".ip-bar").textContent).toContain("IPv4");
+    expect($(".ip-bar").textContent).toContain("🇻🇳");
+    expect($(".ip-bar").textContent).toContain("Ho Chi Minh City, Ho Chi Minh, Vietnam");
+    expect($(".ip-bar").textContent).toContain("Example ISP");
+    expect($(".ip-bar").textContent).toContain("AS7552");
+    expect($(".ip-bar").textContent).toContain("Asia/Ho_Chi_Minh");
+
+    // Copy button writes IP address to clipboard and flips feedback state.
+    let copiedText = "";
+    Object.defineProperty(window.navigator, "clipboard", {
+      configurable: true,
+      value: { writeText: async (text) => { copiedText = text; } },
+    });
+    $(".ip-copy").click();
+    await Promise.resolve();
+    expect(copiedText).toBe("203.0.113.42");
+    expect($(".ip-copy").dataset.copied).toBe("true");
 
     // Unavailable when ok: false or fetch rejects.
     const failed = mount({ fetchIpInfo: async () => ({ ok: false, ip: null }) });
@@ -232,7 +265,7 @@ describe("check page", () => {
     expect(rejected.$(".ip-bar").dataset.state).toBe("unavailable");
   });
 
-  it("shows the client-blocker warning notice when any plane has hint client_blocked", () => {
+  it("shows baseline ping and warning banners for client_blocked and intercepted networks", async () => {
     let listener;
     const engine = {
       registry: sampleRegistry(),
@@ -241,17 +274,27 @@ describe("check page", () => {
     };
     const html = pageHtml();
     document.documentElement.innerHTML = html.slice(html.indexOf("<head>"), html.lastIndexOf("</body>") + "</body>".length);
-    mountApp(document, document.querySelector('[data-section="services"]'), { engine });
-    expect(document.querySelector(".blocker-warn").hidden).toBe(true);
+    mountApp(document, document.querySelector('[data-section="services"]'), {
+      engine,
+      fetchIpInfo: async () => ({ ok: true, ip: "203.0.113.9", country: "US", city: "Perth" }),
+    });
+    await Promise.resolve();
+    await Promise.resolve();
+    expect(document.querySelector(".blocker-warn:not(.intercept-warn)").hidden).toBe(true);
+    expect(document.querySelector(".intercept-warn").hidden).toBe(true);
+    listener({ type: "baseline", r0: 36.4, intercepted: true });
+    expect(document.querySelector(".ip-ping-val").textContent).toBe("36 ms");
+    expect(document.querySelector(".intercept-warn").hidden).toBe(false);
+    expect(document.querySelector(".intercept-warn").textContent).toContain("captive portal");
     listener({
       type: "service",
       service: "google",
       category: "search",
-      planes: [{ plane: "web", outcome: "fail", t_ms: 2, hint: "client_blocked" }],
+      planes: [{ plane: "web", host: "www.google.com", outcome: "fail", t_ms: 2, hint: "client_blocked" }],
       verdict: { verdict: "blocked", reason: "blocked_here", excluded: false, confidence: "high" },
     });
-    expect(document.querySelector(".blocker-warn").hidden).toBe(false);
-    expect(document.querySelector(".blocker-warn").textContent).toContain("ad blocker");
+    expect(document.querySelector(".blocker-warn:not(.intercept-warn)").hidden).toBe(false);
+    expect(document.querySelector(".blocker-warn:not(.intercept-warn)").textContent).toContain("ad blocker");
   });
 
   it("switches language mid run without losing results", async () => {
@@ -263,7 +306,7 @@ describe("check page", () => {
     await setLang("vi");
     expect(card.querySelector(".cat-name").textContent).toBe("Game");
     expect(card.querySelector(".badge").textContent).toBe("Chủ yếu bị chặn");
-    expect($(".summary-line").textContent).toMatch(/^Mạng này chặn .* và cho qua .*\.$/);
+    expect($(".summary-line").textContent).toMatch(/^\d+ trên \d+ dịch vụ thông, \d+ bị chặn$/);
     expect($(".ip-text").textContent).toBe("Không lấy được thông tin IP");
     expect($('.cat-card[data-cat="games"]')).toBe(card);
     await setLang("en");

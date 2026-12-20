@@ -9,9 +9,11 @@
  * browser loads no icon code.
  */
 import {
-  ArrowLeft, ArrowUp, Ban, BadgeCheck, BookOpen, ChevronDown, CircleCheck, CircleDashed, CircleHelp, Contrast,
-  Copyright, ExternalLink, Github, Globe, Info, Monitor, Moon, Radar, RotateCcw, Scale,
-  Square, Sun, TriangleAlert, X,
+  Activity, ArrowLeft, ArrowUp, Ban, BadgeCheck, BookOpen, Check, ChevronDown, CircleCheck, CircleDashed,
+  CircleHelp, Clock, Cloud, Code2, Coins, Contrast, Copy, Copyright, CreditCard, ExternalLink, Gamepad2,
+  Github, Globe, GraduationCap, Info, Landmark, Mail, MapPin, MessageCircle, Monitor, Moon, Music, Network,
+  Newspaper, Play, Radar, RotateCcw, Scale, Search, Shield, ShoppingBag, Sparkles, Square, Sun,
+  TriangleAlert, Users, Video, X,
 } from "lucide";
 import en from "./i18n/en.js";
 import { LANGUAGES, isSupported } from "./i18n/index.js";
@@ -40,7 +42,13 @@ const ICONS = {
 export const SPRITE = {
   ok: CircleCheck, likely: BadgeCheck, partial: Contrast, blocked: Ban, region: Globe, unknown: CircleHelp,
   pending: CircleDashed, info: Info, close: X, back: ArrowLeft, external: ExternalLink, stop: Square,
-  again: RotateCcw, warn: TriangleAlert,
+  again: RotateCcw, warn: TriangleAlert, copy: Copy, check: Check, pin: MapPin, network: Network,
+  clock: Clock, ping: Activity,
+  cat_social: Users, cat_messaging: MessageCircle, cat_ai: Sparkles, cat_video: Play,
+  cat_shopping: ShoppingBag, cat_games: Gamepad2, cat_finance: CreditCard, cat_crypto: Coins,
+  cat_news: Newspaper, cat_search: Search, cat_office: Mail, cat_storage: Cloud,
+  cat_dev: Code2, cat_academic: GraduationCap, cat_music: Music, cat_meetings: Video,
+  cat_remote: Shield, cat_vn_public: Landmark,
 };
 
 /**

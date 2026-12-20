@@ -67,5 +67,13 @@ describe("translations", () => {
     expect(t("no.such.key")).toBe("no.such.key");
     await setLang("xx");
     expect(currentLang()).toBe("en");
+    for (const key of [
+      "summary.all_open", "summary.some_blocked", "summary.all_blocked",
+      "stats.ok", "stats.partial", "stats.blocked", "stats.unknown",
+      "warn.intercepted", "ip.address", "ip.location", "ip.network",
+      "ip.timezone", "ip.ping", "ip.ping_ms", "ip.copy", "ip.copied",
+    ]) {
+      expect(t(key), key).not.toBe(key);
+    }
   });
 });
