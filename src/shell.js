@@ -152,8 +152,11 @@ export function spriteHtml() {
 export function logo(size = 28) {
   return `<svg class="logo" viewBox="0 0 32 32" width="${size}" height="${size}" aria-hidden="true" focusable="false">`
     + '<rect class="logo-plate" width="32" height="32" rx="8"/>'
-    + '<path class="logo-ink" d="M8 13.5a11 11 0 0 1 16 0"/><path class="logo-ink" d="M11.5 17a6 6 0 0 1 9 0"/>'
-    + '<path class="logo-ink" d="M11.5 22.5l3 3 6-6.5"/></svg>';
+    + '<rect class="logo-rim" x=".5" y=".5" width="31" height="31" rx="7.5"/>'
+    + '<circle class="logo-accent" cx="9.5" cy="22.5" r="3"/>'
+    + '<path class="logo-accent-stroke" d="M9.5 15a7.5 7.5 0 0 1 7.5 7.5"/>'
+    + '<path class="logo-ink" d="M9.5 9a13.5 13.5 0 0 1 13.5 13.5"/>'
+    + '<circle class="logo-accent" cx="23.5" cy="8.5" r="2.4"/></svg>';
 }
 
 /**

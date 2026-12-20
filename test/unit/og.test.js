@@ -146,7 +146,8 @@ describe("OG metadata tags", () => {
       const svg = previewSvg(PAGES[file], "dohaison.github.io/reachable");
       expect(svg).toContain('width="1200" height="630"');
       expect(svg).toContain("dohaison.github.io/reachable");
-      expect(svg).toContain("#0a7cff");
+      expect(svg).toContain("#161b24");
+      expect(svg).toContain("#34d399");
       expect(svg).toContain("187");
       expect(svg).not.toMatch(/filedrop|file drop/i);
     }
