@@ -136,7 +136,8 @@ describe("targets and plan", () => {
     expect(quick.categories).toEqual(["social", "search"]);
     const social = registry.services.filter((s) => s.category === "social");
     const owners = new Set(social.map((s) => s.owner)).size;
-    expect(quick.services).toBe(owners + 4 + 1);
+    const searchOwners = new Set(registry.services.filter((s) => s.category === "search").map((s) => s.owner)).size;
+    expect(quick.services).toBe(owners + searchOwners + 1);
     const full = planRealRun(registry, { mode: "full", categories: ["social"] });
     expect(full.services).toBe(social.length);
   });
