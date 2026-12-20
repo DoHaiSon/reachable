@@ -14,7 +14,7 @@
 
 <p align="center">
   <a href="https://github.com/DoHaiSon/reachable/actions/workflows/build-site.yml"><img alt="Build and deploy" src="https://img.shields.io/github/actions/workflow/status/DoHaiSon/reachable/build-site.yml?branch=master&style=flat-square&label=deploy"></a>
-  <a href="https://dohaison.github.io/reachable/"><img alt="Live" src="https://img.shields.io/badge/site-live-0a7cff?style=flat-square"></a>
+  <a href="https://dohaison.github.io/reachable/"><img alt="Live" src="https://img.shields.io/badge/site-live-059669?style=flat-square"></a>
   <a href="LICENSE"><img alt="License: GPL v3" src="https://img.shields.io/badge/license-GPLv3-blue?style=flat-square"></a>
 </p>
 
@@ -33,7 +33,7 @@
 </p>
 
 <p align="center">
-  Open <a href="https://dohaison.github.io/reachable/">Reachable</a> to run automatically (append <code>?demo</code> to replay sample data). Checks combine 4 baseline hosts, an RFC 6761 <code>.invalid</code> canary, parallel <code>HTTPS</code>/<code>WSS</code>/<code>UDP</code> probes, public DoH cross-checks, and ad-blocker/region guards — browsers cannot read local DNS, send ICMP, or probe plain HTTP from HTTPS, so results are a guide, not proof.
+  Open <a href="https://dohaison.github.io/reachable/">Reachable</a> and it starts checking automatically (add <code>?demo</code> to view sample results). Results are a guide based on what your browser can reach, not final proof.
 </p>
 
 ## Privacy
@@ -43,19 +43,19 @@
 </p>
 
 <p align="center">
-  Static site on GitHub Pages with no backend, no account, and no logs; results stay on your device. Probed services and your network admin still see requests from your IP address.
+  Static site on GitHub Pages with no backend, no account, and no logs, and results stay on your device. Probed services and your network admin still see requests from your IP address.
 </p>
 
 ## Features
 
 - 🌐 **187 services · 18 categories** with 180 bundled icons
-- 🔒 **100% in-browser** — static GitHub Pages site, no backend or account
-- 🛡️ **Ad-blocker aware** — flags local aborts (`client_blocked`) instead of false network blocks
-- 🌍 **AI region-refusal detection** — separates country refusals from blocks for OpenAI, Gemini, and Claude
-- 📡 **HTTPS + UDP/STUN** — transport status alongside your public connection details
-- 🚧 **Captive-portal canary** — probes an RFC 6761 `.invalid` host to flag intercepting proxies
-- 🗣️ **English & Vietnamese** — switch languages in place without reloading
-- 🌗 **Light & dark themes** — Liquid Glass UI following System, Light, or Dark mode
+- 🔒 **Runs in your browser** — no backend, no account, and no saved logs
+- 🛡️ **Ad-blocker aware** — tells browser extensions apart from network blocks
+- 🌍 **Region check for AI apps** — separates country restrictions from blocks for OpenAI, Gemini, and Claude
+- 📡 **Connection overview** — shows your public network details and connectivity status
+- 🚧 **Network redirect check** — helps spot Wi-Fi sign-in pages and intercepted connections
+- 🗣️ **English & Vietnamese** — switch languages anytime without reloading
+- 🌗 **Light & dark themes** — follows System, Light, or Dark mode
 
 ## Develop
 
@@ -98,13 +98,6 @@ spikes/         prototype experiments (summarised in SPIKES.md)
 .github/        PR checks (pr-tests.yml) and Pages deploy (build-site.yml)
 ```
 
-## Adding a service
-
-1. Add an entry in [registry/services.yaml](registry/services.yaml) with sequential `popularity_rank`, an `https://` `homepage`, and `hosts` tagged by `plane` (`web`, `auth`, `api`, `data`, or `realtime`). Set `needs_udp: true` or `blocked_regions` when needed.
-2. Optionally fetch its icon with `python3 tools/fetch_icons.py --registry registry/services.yaml --report report.json --save public/icons` (missing icons fall back to a monogram).
-3. Rebuild with `python3 tools/build_registry.py`.
-4. Verify with `python3 tools/build_registry.py --check`, `pytest tools/tests`, and `npm test`.
-
 ## Licence and disclaimer
 
-Copyright (C) 2026 [Do Hai Son](https://dohaison.github.io/). Free software under the [GNU GPL v3 or later](LICENSE). Results are a guide, not proof; service names and icons belong to their owners. See the [Disclaimer](DISCLAIMER.md).
+Copyright (C) 2026 [Do Hai Son](https://dohaison.github.io/). Free software under the [GNU GPL v3 or later](LICENSE). Results are a guide, not proof. Service names and icons belong to their owners. See the [Disclaimer](DISCLAIMER.md).

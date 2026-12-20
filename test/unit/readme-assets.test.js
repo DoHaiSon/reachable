@@ -75,8 +75,10 @@ describe("README animated SVG assets", () => {
     }
   });
 
-  it("keeps README.md free of File Drop references and embeds SVGs with width 720", () => {
+  it("keeps README.md free of File Drop, Adding a service, and PROGRESS.md references and embeds SVGs with width 720", () => {
     expect(readme).not.toMatch(/filedrop|file drop/i);
+    expect(readme).not.toContain("Adding a service");
+    expect(readme).not.toContain("PROGRESS.md");
     for (const file of EXPECTED_SVGS) {
       expect(readme).toMatch(new RegExp(`<img\\s+src="docs/assets/${file}"[^>]*width="720"`));
     }
