@@ -40,6 +40,12 @@ describe("hintFor", () => {
     expect(hintFor({ outcome: "fail", t_ms: DNS_SILENT_MS - 1 }, 12000)).toBe("fast_fail");
   });
 
+  it("reads a client-blocked early failure as client_blocked", () => {
+    expect(hintFor({ outcome: "fail", t_ms: 2, client_blocked: true }, 12000)).toBe("client_blocked");
+    expect(hintFor({ outcome: "fail", t_ms: DNS_SILENT_MS, client_blocked: true }, 12000)).toBe("dns_silent");
+    expect(hintFor({ outcome: "timeout", t_ms: 3000, client_blocked: true }, 3000)).toBe("silent_drop");
+  });
+
   it("reads a failure from 8 s as a silent DNS resolver", () => {
     expect(hintFor({ outcome: "fail", t_ms: DNS_SILENT_MS }, 12000)).toBe("dns_silent");
     expect(hintFor({ outcome: "fail", t_ms: 10012 }, 12000)).toBe("dns_silent");

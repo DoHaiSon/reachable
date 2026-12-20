@@ -6,15 +6,22 @@
  * context object so the logic runs under unit tests with fakes.
  *
  * HTTPS: an opaque no-cors response means TCP, TLS and HTTP all passed, any
- * HTTP status counts. A failure (an error before the timeout) is retried once
- * after 300 ms with a fresh address and is a failure only when both attempts
- * fail. A timeout is not retried, a silent drop already costs up to 12 s.
+ * HTTP status counts. Requests use cache: "no-store" without a random query
+ * string so WAFs do not challenge them. When a default HTTPS target fails
+ * before the timeout, /robots.txt and then / are tried after 300 ms pauses so
+ * CORP headers or WAF rules on /favicon.ico do not cause false failures. An
+ * explicit target.path or ws target is retried once on the same path. A
+ * timeout is not retried, a silent drop already costs up to 12 s.
  * Plain http and port 80 are never probed (spike S2).
  */
 
-import { RETRY_DELAY_MS, hintFor, timeoutFor } from "./timing.js";
+import { CLIENT_BLOCK_MS, RETRY_DELAY_MS, hintFor, timeoutFor } from "./timing.js";
 
 export const DEFAULT_PATH = "/favicon.ico";
+export const FALLBACK_PATHS = ["/robots.txt", "/"];
+// Default browser PerformanceResourceTiming buffer holds 250 entries; below
+// this limit a missing entry means the request did not finish normally.
+const RESOURCE_BUFFER_SAFE_LIMIT = 200;
 export const STUN_SERVERS = ["stun:stun.l.google.com:19302", "stun:stun.cloudflare.com:3478"];
 
 /**
@@ -33,6 +40,11 @@ export const STUN_SERVERS = ["stun:stun.l.google.com:19302", "stun:stun.cloudfla
  * A full context, ctx values first, globals for the rest.
  */
 export function engineContext(ctx = {}) {
+  // Only inspect global ResourceTiming automatically when using the real fetch;
+  // unit tests passing a fake fetchImpl can pass getResourceEntries explicitly.
+  const useDefaultPerf = !ctx.fetchImpl
+    && ctx.getResourceEntries === undefined
+    && typeof globalThis.performance?.getEntriesByName === "function";
   return {
     fetchImpl: ctx.fetchImpl || ((url, init) => globalThis.fetch(url, init)),
     WebSocketImpl: ctx.WebSocketImpl || globalThis.WebSocket,
@@ -42,6 +54,14 @@ export function engineContext(ctx = {}) {
     sleep: ctx.sleep || ((ms) => new Promise((resolve) => setTimeout(resolve, ms))),
     signal: ctx.signal || null,
     random: ctx.random || Math.random,
+    getResourceEntries: ctx.getResourceEntries !== undefined
+      ? ctx.getResourceEntries
+      : (useDefaultPerf ? (url) => globalThis.performance.getEntriesByName(url, "resource") : null),
+    getResourceCount: ctx.getResourceCount !== undefined
+      ? ctx.getResourceCount
+      : (useDefaultPerf && typeof globalThis.performance?.getEntriesByType === "function"
+        ? () => globalThis.performance.getEntriesByType("resource").length
+        : null),
   };
 }
 
@@ -64,20 +84,86 @@ export function abortError() {
  * target
  *     ProbeTarget with host, type ("https" or "ws") and an optional path.
  * random
- *     Random number source for the cache-busting parameter.
+ *     Random number source for the cache-busting parameter when bust is true.
+ * options
+ *     Optional {path, bust}. path overrides target.path. bust defaults to
+ *     true for ws and false for https (https relies on cache: "no-store" so
+ *     random query strings do not trigger WAF challenges).
  *
  * Returns
  * -------
- * An https:// or wss:// address with a fresh "r" query parameter. The path
- * defaults to /favicon.ico for https and / for ws.
+ * An https:// or wss:// address. The path defaults to /favicon.ico for https
+ * and / for ws.
  */
-export function probeUrl(target, random = Math.random) {
+export function probeUrl(target, random = Math.random, { path, bust } = {}) {
   const scheme = target.type === "ws" ? "wss" : "https";
-  let path = target.path || (target.type === "ws" ? "/" : DEFAULT_PATH);
-  if (!path.startsWith("/")) path = "/" + path;
-  const url = new URL(`${scheme}://${target.host}${path}`);
-  url.searchParams.set("r", random().toString(36).slice(2, 10) || "0");
+  let chosen = path ?? target.path ?? (target.type === "ws" ? "/" : DEFAULT_PATH);
+  if (!chosen.startsWith("/")) chosen = "/" + chosen;
+  const url = new URL(`${scheme}://${target.host}${chosen}`);
+  const shouldBust = bust ?? (target.type === "ws");
+  if (shouldBust) {
+    url.searchParams.set("r", random().toString(36).slice(2, 10) || "0");
+  }
   return url.href;
+}
+
+/**
+ * Safely read ResourceTiming entries for a URL.
+ *
+ * Parameters
+ * ----------
+ * fn
+ *     getResourceEntries helper or null.
+ * url
+ *     Probed URL.
+ *
+ * Returns
+ * -------
+ * Matching entries array, or null when unavailable.
+ */
+function readEntries(fn, url) {
+  if (typeof fn !== "function") return null;
+  try {
+    const entries = fn(url);
+    return Array.isArray(entries) ? entries : null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Whether a fast HTTPS failure looks blocked inside the browser (ad blocker or
+ * tracking protection) rather than by the network.
+ *
+ * Parameters
+ * ----------
+ * tMs
+ *     Attempt duration in milliseconds.
+ * beforeCount
+ *     Matching ResourceTiming entry count before the attempt, or null.
+ * totalBefore
+ *     Total ResourceTiming entry count before the attempt, or null.
+ * url
+ *     Probed URL.
+ * env
+ *     Full probe context.
+ *
+ * Returns
+ * -------
+ * true when tMs < CLIENT_BLOCK_MS and either no new ResourceTiming entry was
+ * recorded (while below the buffer safe limit) or the new entry has
+ * duration === 0.
+ */
+function isClientBlocked(tMs, beforeCount, totalBefore, url, env) {
+  if (beforeCount === null || !Number.isFinite(tMs) || tMs >= CLIENT_BLOCK_MS) return false;
+  const after = readEntries(env.getResourceEntries, url);
+  if (!after) return false;
+  const added = after.slice(beforeCount);
+  if (added.length === 0) {
+    return totalBefore === null || totalBefore < RESOURCE_BUFFER_SAFE_LIMIT;
+  }
+  const entry = added[added.length - 1];
+  return Boolean(entry && entry.duration === 0);
 }
 
 /**
@@ -217,13 +303,39 @@ export async function probeHost(target, ctx = {}) {
   const timeoutMs = Number.isFinite(ctx.timeoutMs) ? ctx.timeoutMs : timeoutFor(ctx.r0);
   const makeAttempt = target.type === "ws" ? wsAttempt : httpsAttempt;
   const startedAt = env.clock();
-  let result = await timedAttempt(makeAttempt(probeUrl(target, env.random), env), timeoutMs, env);
-  let attempt = 1;
-  if (result.outcome === "fail" && ctx.retry !== false) {
-    await env.sleep(RETRY_DELAY_MS);
-    if (env.signal && env.signal.aborted) throw abortError();
-    result = await timedAttempt(makeAttempt(probeUrl(target, env.random), env), timeoutMs, env);
-    attempt = 2;
+  const basePath = target.path || (target.type === "ws" ? "/" : DEFAULT_PATH);
+  const paths = ctx.retry === false
+    ? [basePath]
+    : (target.type === "https" && !target.path)
+      ? [DEFAULT_PATH, ...FALLBACK_PATHS]
+      : [basePath, basePath];
+
+  let result;
+  let attempt = 0;
+  for (let i = 0; i < paths.length; i++) {
+    if (i > 0) {
+      await env.sleep(RETRY_DELAY_MS);
+      if (env.signal && env.signal.aborted) throw abortError();
+    }
+    const url = probeUrl(target, env.random, { path: paths[i] });
+    const checkPerf = target.type === "https" && typeof env.getResourceEntries === "function";
+    const beforeEntries = checkPerf ? readEntries(env.getResourceEntries, url) : null;
+    const beforeCount = beforeEntries ? beforeEntries.length : null;
+    let totalBefore = null;
+    if (checkPerf && typeof env.getResourceCount === "function") {
+      try {
+        const count = env.getResourceCount();
+        totalBefore = Number.isFinite(count) ? count : null;
+      } catch {
+        totalBefore = null;
+      }
+    }
+    result = await timedAttempt(makeAttempt(url, env), timeoutMs, env);
+    attempt = i + 1;
+    if (result.outcome === "fail" && checkPerf) {
+      result.client_blocked = isClientBlocked(result.t_ms, beforeCount, totalBefore, url, env);
+    }
+    if (result.outcome !== "fail") break;
   }
   return {
     host: target.host,

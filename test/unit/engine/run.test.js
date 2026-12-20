@@ -147,13 +147,32 @@ describe("verdictOf", () => {
   it("an unverified capability step reports unknown, never blocked", async () => {
     const vneid = registry.services.find((s) => s.id === "vneid");
     const capability = registry.capabilities.find((c) => c.id === "vneid_login");
+    const unverifiedCap = {
+      ...capability,
+      steps: capability.steps.map((s) => (s.id === "auth" ? { ...s, unverified: true } : s)),
+    };
     const results = [
       { host: "vneid.gov.vn", plane: "web", outcome: "ok" },
       { host: "sso.dancuquocgia.gov.vn", plane: "auth", outcome: "fail" },
     ];
-    const verdict = await verdictOf(vneid, results, capability, lookup);
+    const verdict = await verdictOf(vneid, results, unverifiedCap, lookup);
     expect(verdict.verdict).toBe("unknown");
     expect(verdict).not.toHaveProperty("steps");
+  });
+
+  it("vneid_login capability evaluates its verified auth step", async () => {
+    const vneid = registry.services.find((s) => s.id === "vneid");
+    const capability = registry.capabilities.find((c) => c.id === "vneid_login");
+    const ok = await verdictOf(vneid, [
+      { host: "vneid.gov.vn", plane: "web", outcome: "ok" },
+      { host: "sso.dancuquocgia.gov.vn", plane: "auth", outcome: "ok" },
+    ], capability, lookup);
+    expect(ok.verdict).toBe("ok");
+    const fail = await verdictOf(vneid, [
+      { host: "vneid.gov.vn", plane: "web", outcome: "ok" },
+      { host: "sso.dancuquocgia.gov.vn", plane: "auth", outcome: "fail" },
+    ], capability, lookup);
+    expect(fail.verdict).not.toBe("ok");
   });
 
   it("asks public DNS only when every plane failed", async () => {

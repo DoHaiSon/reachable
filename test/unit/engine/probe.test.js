@@ -28,25 +28,30 @@ beforeEach(() => vi.useFakeTimers());
 afterEach(() => vi.useRealTimers());
 
 describe("probeUrl", () => {
-  it("defaults to /favicon.ico over https with a random query", () => {
+  it("defaults to /favicon.ico over https without a random query", () => {
     const url = new URL(probeUrl(web, () => 0.123456));
     expect(url.protocol).toBe("https:");
     expect(url.pathname).toBe("/favicon.ico");
-    expect(url.searchParams.get("r")).toBeTruthy();
+    expect(url.search).toBe("");
   });
 
-  it("keeps a custom path and its query", () => {
+  it("supports an explicit path override and optional cache-busting", () => {
+    expect(probeUrl(web, () => 0.123456, { path: "/robots.txt" })).toBe("https://www.example.com/robots.txt");
+    const busted = new URL(probeUrl(web, () => 0.123456, { bust: true }));
+    expect(busted.searchParams.get("r")).toBeTruthy();
+  });
+
+  it("keeps a custom path and its query without adding r", () => {
     const url = new URL(probeUrl({ ...web, path: "/generate_204?x=1" }));
     expect(url.pathname).toBe("/generate_204");
     expect(url.searchParams.get("x")).toBe("1");
+    expect(url.searchParams.get("r")).toBeNull();
   });
 
-  it("uses wss for WebSocket targets", () => {
-    expect(probeUrl({ host: "ws.example.com", type: "ws" })).toMatch(/^wss:\/\/ws\.example\.com\/\?r=/);
-  });
-
-  it("gives a fresh address each time", () => {
-    expect(probeUrl(web)).not.toBe(probeUrl(web));
+  it("uses wss for WebSocket targets with a fresh query each time", () => {
+    const ws = { host: "ws.example.com", type: "ws" };
+    expect(probeUrl(ws)).toMatch(/^wss:\/\/ws\.example\.com\/\?r=/);
+    expect(probeUrl(ws)).not.toBe(probeUrl(ws));
   });
 });
 
@@ -56,28 +61,104 @@ describe("probeHost over https", () => {
     const result = await settle(probeHost(web, { fetchImpl, now, timeoutMs: 3000 }), 200);
     expect(result).toMatchObject({ host: "www.example.com", plane: "web", type: "https", outcome: "ok", t_ms: 120, attempt: 1, hint: null });
     expect(Number.isFinite(result.started_at)).toBe(true);
+    expect(fetchImpl.calls[0].url).toBe("https://www.example.com/favicon.ico");
     expect(fetchImpl.calls[0].init).toMatchObject({ mode: "no-cors", cache: "no-store", credentials: "omit", referrerPolicy: "no-referrer" });
   });
 
-  it("retries a failure once after 300 ms with a fresh address", async () => {
+  it("retries a default path failure with /robots.txt after 300 ms", async () => {
     const fetchImpl = fakeFetch([{ delay: 50, ok: false }, { delay: 80, ok: true }]);
     const result = await settle(probeHost(web, { fetchImpl, now, timeoutMs: 3000 }), 1000);
     expect(result).toMatchObject({ outcome: "ok", attempt: 2, t_ms: 80, hint: null });
     expect(fetchImpl.calls).toHaveLength(2);
+    expect(fetchImpl.calls[0].url).toBe("https://www.example.com/favicon.ico");
+    expect(fetchImpl.calls[1].url).toBe("https://www.example.com/robots.txt");
     expect(fetchImpl.calls[1].at - fetchImpl.calls[0].at).toBe(350);
-    expect(fetchImpl.calls[1].url).not.toBe(fetchImpl.calls[0].url);
   });
 
-  it("fails only when both attempts fail, hint fast_fail", async () => {
+  it("falls back to / when /favicon.ico and /robots.txt both fail", async () => {
+    const fetchImpl = fakeFetch([{ delay: 20, ok: false }, { delay: 30, ok: false }, { delay: 40, ok: true }]);
+    const result = await settle(probeHost(web, { fetchImpl, now, timeoutMs: 3000 }), 1500);
+    expect(result).toMatchObject({ outcome: "ok", attempt: 3, t_ms: 40, hint: null });
+    expect(fetchImpl.calls.map((c) => c.url)).toEqual([
+      "https://www.example.com/favicon.ico",
+      "https://www.example.com/robots.txt",
+      "https://www.example.com/",
+    ]);
+  });
+
+  it("fails only when all default path attempts fail, hint fast_fail", async () => {
     const fetchImpl = fakeFetch([{ delay: 40, ok: false }]);
-    const result = await settle(probeHost(web, { fetchImpl, now, timeoutMs: 3000 }), 1000);
-    expect(result).toMatchObject({ outcome: "fail", attempt: 2, t_ms: 40, hint: "fast_fail" });
+    const result = await settle(probeHost(web, { fetchImpl, now, timeoutMs: 3000 }), 1500);
+    expect(result).toMatchObject({ outcome: "fail", attempt: 3, t_ms: 40, hint: "fast_fail" });
+  });
+
+  it("retries an explicit target path once on the same path", async () => {
+    const custom = { ...web, path: "/robots.txt" };
+    const fetchImpl = fakeFetch([{ delay: 25, ok: false }]);
+    const result = await settle(probeHost(custom, { fetchImpl, now, timeoutMs: 3000 }), 1000);
+    expect(result).toMatchObject({ outcome: "fail", attempt: 2, t_ms: 25, hint: "fast_fail" });
+    expect(fetchImpl.calls.map((c) => c.url)).toEqual([
+      "https://www.example.com/robots.txt",
+      "https://www.example.com/robots.txt",
+    ]);
+  });
+
+  it("detects client_blocked for fast failures with no ResourceTiming entry or zero duration", async () => {
+    const fetchImpl = fakeFetch([{ delay: 2, ok: false }]);
+    const noEntry = await settle(probeHost(web, {
+      fetchImpl, now, timeoutMs: 3000, retry: false,
+      getResourceEntries: () => [],
+      getResourceCount: () => 10,
+    }), 100);
+    expect(noEntry).toMatchObject({ outcome: "fail", attempt: 1, hint: "client_blocked" });
+
+    let zeroCalls = 0;
+    const zeroDur = await settle(probeHost(web, {
+      fetchImpl, now, timeoutMs: 3000, retry: false,
+      getResourceEntries: () => (zeroCalls++ === 0 ? [] : [{ duration: 0 }]),
+      getResourceCount: () => 250,
+    }), 100);
+    expect(zeroDur).toMatchObject({ outcome: "fail", attempt: 1, hint: "client_blocked" });
+
+    const fullBuffer = await settle(probeHost(web, {
+      fetchImpl, now, timeoutMs: 3000, retry: false,
+      getResourceEntries: () => [],
+      getResourceCount: () => 250,
+    }), 100);
+    expect(fullBuffer).toMatchObject({ outcome: "fail", attempt: 1, hint: "fast_fail" });
+
+    let netCalls = 0;
+    const netFail = await settle(probeHost(web, {
+      fetchImpl, now, timeoutMs: 3000, retry: false,
+      getResourceEntries: () => (netCalls++ === 0 ? [] : [{ duration: 2.1 }]),
+      getResourceCount: () => 10,
+    }), 100);
+    expect(netFail).toMatchObject({ outcome: "fail", attempt: 1, hint: "fast_fail" });
+  });
+
+  it("ignores slow failures and existing entries when checking client_blocked", async () => {
+    const slowFetch = fakeFetch([{ delay: 20, ok: false }]);
+    const slow = await settle(probeHost(web, {
+      fetchImpl: slowFetch, now, timeoutMs: 3000, retry: false,
+      getResourceEntries: () => [],
+      getResourceCount: () => 10,
+    }), 100);
+    expect(slow).toMatchObject({ outcome: "fail", hint: "fast_fail" });
+
+    let calls = 0;
+    const fastFetch = fakeFetch([{ delay: 2, ok: false }]);
+    const existing = await settle(probeHost(web, {
+      fetchImpl: fastFetch, now, timeoutMs: 3000, retry: false,
+      getResourceEntries: () => (calls++ === 0 ? [{ duration: 0 }] : [{ duration: 0 }, { duration: 1.5 }]),
+      getResourceCount: () => 10,
+    }), 100);
+    expect(existing).toMatchObject({ outcome: "fail", hint: "fast_fail" });
   });
 
   it("gives dns_silent for failures at 8 s and later", async () => {
     const fetchImpl = fakeFetch([{ delay: 10012, ok: false }]);
-    const result = await settle(probeHost(web, { fetchImpl, now, timeoutMs: 12000 }), 30000);
-    expect(result).toMatchObject({ outcome: "fail", attempt: 2, hint: "dns_silent" });
+    const result = await settle(probeHost(web, { fetchImpl, now, timeoutMs: 12000 }), 40000);
+    expect(result).toMatchObject({ outcome: "fail", attempt: 3, hint: "dns_silent" });
   });
 
   it("does not retry a timeout, hint silent_drop", async () => {
