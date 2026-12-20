@@ -1,7 +1,7 @@
 // English translations for hero highlight chips and the How / About pages.
 export default {
   "chip.browser": "Runs in your browser",
-  "chip.coverage": "181 services · 18 categories",
+  "chip.coverage": "187 services · 18 categories",
   "chip.noaccount": "No account, no server",
   "chip.opensource": "Free & open source",
 
@@ -37,7 +37,7 @@ export default {
   "about.hl2.title": "Runs Locally",
   "about.hl2.body": "Delivered as a static site on GitHub Pages with no backend server, no accounts, and no central log of your checks.",
   "about.hl3.title": "Open Registry",
-  "about.hl3.body": "Tracks 181 services across 18 categories, built from curated open lists and verified against live HTTPS endpoints.",
+  "about.hl3.body": "Tracks 187 services across 18 categories, built from curated open lists and verified against live HTTPS endpoints.",
   "about.hl4.title": "Cross-Platform",
   "about.hl4.body": "Designed for desktop and mobile browsers alike, with built-in English and Vietnamese plus Light and Dark themes.",
 

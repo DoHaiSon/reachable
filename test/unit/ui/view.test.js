@@ -10,9 +10,15 @@ const state = (id, k, n, label, done = true) => ({ id, n, k, lo: 0.1, hi: 0.9, l
 describe("results model", () => {
   it("folds baseline, category, service and end events in and counts each service once", () => {
     const results = createResults(["games", "dev"], 3);
-    expect(applyEvent(results, { type: "baseline", r0: 42.3, intercepted: true })).toEqual({ kind: "baseline" });
+    expect(results.udp).toBeNull();
+    expect(applyEvent(results, { type: "baseline", r0: 42.3, intercepted: true, udp: "ok" })).toEqual({ kind: "baseline" });
     expect(results.r0).toBe(42.3);
     expect(results.intercepted).toBe(true);
+    expect(results.udp).toBe("ok");
+    applyEvent(results, { type: "baseline", r0: 30, intercepted: false, udp: "timeout" });
+    expect(results.udp).toBe("timeout");
+    applyEvent(results, { type: "baseline", r0: 30, intercepted: false });
+    expect(results.udp).toBeNull();
     expect(applyEvent(results, { type: "category", state: state("games", 0, 0, "insufficient", false) })).toEqual({ kind: "category", id: "games" });
     expect(applyEvent(results, { type: "category", state: state("nope", 0, 0, "insufficient") })).toBeNull();
     const verdict = { verdict: "blocked", reason: "blocked_here", excluded: false, confidence: "high" };

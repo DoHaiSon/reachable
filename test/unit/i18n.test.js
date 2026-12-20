@@ -73,6 +73,8 @@ describe("translations", () => {
       "warn.intercepted", "ip.address", "ip.location", "ip.network",
       "ip.timezone", "ip.ping", "ip.ping_ms", "ip.copy", "ip.copied",
       "loading.title", "loading.sub", "loading.skip",
+      "splash.step1", "splash.step2", "splash.step3", "splash.skip",
+      "transport.https", "transport.udp_ok", "transport.udp_blocked",
       "chip.browser", "how.steps.title", "about.links.title",
     ]) {
       expect(t(key), key).not.toBe(key);

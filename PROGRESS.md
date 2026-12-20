@@ -29,6 +29,12 @@
 - Responsive category modal: upgraded desktop category dialogs to centered Liquid Glass modals with an `auto-fill` multi-column tile grid (1 column on phones, 2 on tablets, 3 on PC) while preserving the mobile bottom sheet layout.
 - Diagnostics & publishing hardening: rich `ipwho.is` IP metadata card, adblocker-safe `client_blocked` verdict, RFC 6761 `.invalid` captive-portal canary, `verify:live` script, icon contrast fixes, and registry/icon publish checks in `build-site.yml`.
 
+## Phase 4 (Waves 7 & 8): done
+
+- Registry & engine accuracy: expanded to 187 services (including Douyin and high-risk additions), added AI region-refusal detection (`blocked_regions` + `userCountry` wiring), UDP/STUN transport detection (`HTTPS` and `UDP` status pills in the connection bar), faster parallel probes, and stronger uBlock/ad-blocker detection.
+- Full-screen splash loading page: static `#splash` overlay on the check page (`src/shell.js`) with an animated working-person desk SVG, rotating natural loading phrases, progress bar, and subtle Skip (`Open now`) button while checks start immediately underneath.
+- Always-interactive desktop canvas & mobile 60fps perf: desktop canvas stays mouse-reactive even with OS `prefers-reduced-motion` (calm `0.25x` ambient drift, boosted spotlight/link contrast), pauses while any `<dialog open>` is visible, and renders one static frame on coarse-pointer/mobile screens; mobile bottom sheets disable `backdrop-filter`, add CSS containment, and throttle drag-to-close with `requestAnimationFrame` gated on `scrollTop <= 0`.
+
 ## Next week
 
 - User checks: S4 VPN, S13 on a real phone, S14 GA Realtime.

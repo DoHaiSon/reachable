@@ -56,6 +56,7 @@ export function createResults(categories, total) {
     total,
     r0: null,
     intercepted: false,
+    udp: null,
     ended: false,
     stopped: false,
   };
@@ -79,6 +80,7 @@ export function applyEvent(results, event) {
   if (event.type === "baseline") {
     results.r0 = Number.isFinite(event.r0) ? event.r0 : null;
     results.intercepted = Boolean(event.intercepted);
+    results.udp = typeof event.udp === "string" ? event.udp : null;
     return { kind: "baseline" };
   }
   if (event.type === "category") {

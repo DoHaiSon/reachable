@@ -157,6 +157,67 @@ export function logo(size = 28) {
 }
 
 /**
+ * Animated inline SVG of a person working at a desk with a laptop, coffee
+ * steam, glowing screen, and radiating signal waves for the splash screen.
+ *
+ * Returns
+ * -------
+ * The SVG markup, hidden from screen readers.
+ */
+function splashWorkerSvg() {
+  return '<svg class="stage-worker-svg" viewBox="0 0 180 140" width="200" height="156" aria-hidden="true" focusable="false">'
+    + '<circle class="sw-glow" cx="118" cy="76" r="42"/>'
+    + '<path class="sw-wave sw-wave-1" d="M138 48a12 12 0 0 1 11 11"/>'
+    + '<path class="sw-wave sw-wave-2" d="M141 37a22 22 0 0 1 20 20"/>'
+    + '<path class="sw-wave sw-wave-3" d="M144 26a33 33 0 0 1 30 30"/>'
+    + '<circle class="sw-signal-dot" cx="136" cy="62" r="2.8"/>'
+    + '<path class="sw-steam sw-steam-1" d="M29 89c-2.5-4 2.5-8 0-12"/>'
+    + '<path class="sw-steam sw-steam-2" d="M35 87c-2.5-4 2.5-8 0-12"/>'
+    + '<line class="sw-desk" x1="14" y1="114" x2="166" y2="114"/>'
+    + '<line class="sw-desk-sub" x1="32" y1="122" x2="148" y2="122"/>'
+    + '<rect class="sw-mug" x="23" y="95" width="16" height="18" rx="3"/>'
+    + '<path class="sw-mug-handle" d="M39 99.5h4a3.5 3.5 0 0 1 0 7h-4"/>'
+    + '<path class="sw-torso" d="M46 114c0-20 11-32 25-32s25 12 25 32z"/>'
+    + '<path class="sw-collar" d="M63 83c4 5 12 5 16 0"/>'
+    + '<g class="sw-head">'
+    + '<circle class="sw-face" cx="71" cy="58" r="16"/>'
+    + '<path class="sw-hair" d="M55 55c2-14 29-16 32 0-7-5-22-5-32 0z"/>'
+    + '<path class="sw-hp-band" d="M54 57a17 17 0 0 1 34 0"/>'
+    + '<rect class="sw-hp-cup" x="50" y="54" width="7" height="12" rx="3.5"/>'
+    + '<circle class="sw-eye" cx="74" cy="59" r="1.6"/>'
+    + '<circle class="sw-eye" cx="81" cy="59" r="1.6"/>'
+    + '<path class="sw-smile" d="M73.5 65c2 2.2 5.5 2.2 7.5 0"/>'
+    + '</g>'
+    + '<rect class="sw-laptop-base" x="88" y="106" width="52" height="8" rx="3"/>'
+    + '<circle class="sw-led" cx="102" cy="110" r="1.5"/>'
+    + '<path class="sw-laptop-screen" d="M121 106l12-40a4 4 0 0 1 4-2.8h9a2.5 2.5 0 0 1 2.4 3.2L135.5 106z"/>'
+    + '<line class="sw-screen-line sw-screen-line-1" x1="136" y1="75" x2="143" y2="75"/>'
+    + '<line class="sw-screen-line sw-screen-line-2" x1="132.5" y1="85" x2="140.5" y2="85"/>'
+    + '<rect class="sw-hand sw-hand-l" x="88" y="98.5" width="12" height="7" rx="3.5"/>'
+    + '<rect class="sw-hand sw-hand-r" x="103" y="98.5" width="12" height="7" rx="3.5"/>'
+    + '</svg>';
+}
+
+/**
+ * Full-screen static splash loading page rendered on the check page from
+ * millisecond 0 while network checks start underneath.
+ *
+ * Returns
+ * -------
+ * The ``<div id="splash">`` markup.
+ */
+export function splashHtml() {
+  return '\n  <div id="splash" class="splash-screen" role="status" aria-live="polite">'
+    + '<div class="splash-card">'
+    + `<div class="splash-brand">${logo(36)}<span class="brand-name">Reachable</span></div>`
+    + `<div class="splash-worker" aria-hidden="true">${splashWorkerSvg()}</div>`
+    + text("p", "splash.step1", 'id="splash-status" class="splash-status"')
+    + '<div class="splash-bar" aria-hidden="true"><span class="splash-bar-fill"></span></div>'
+    + text("button", "splash.skip", 'type="button" id="splash-skip" class="btn splash-skip"')
+    + '</div></div>';
+}
+
+/**
  * Text bound to a translation key: English now, swapped by page.js later.
  *
  * Parameters
@@ -323,5 +384,5 @@ export function renderShell(html) {
     .replace('<main id="main"></main>', `<main id="main" tabindex="-1">${mainHtml(page)}</main>`)
     .replace('<footer id="site-footer"></footer>', `<footer id="site-footer">${footerHtml()}</footer>`)
     .replace('<nav id="tabbar"></nav>', tabbarHtml(page) + (page === "check" ? spriteHtml() : ""))
-    .replace("<body>", `<body>\n  ${text("a", "skip", 'href="#main" class="skip-link"')}`);
+    .replace("<body>", `<body>\n  ${text("a", "skip", 'href="#main" class="skip-link"')}${page === "check" ? splashHtml() : ""}`);
 }
