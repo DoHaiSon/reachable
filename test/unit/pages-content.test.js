@@ -49,10 +49,12 @@ describe("pages i18n dictionaries", () => {
     }
   });
 
-  it("does not collide with existing keys in en.js or vi.js", () => {
+  it("is merged cleanly into en.js and vi.js", () => {
     for (const key of Object.keys(pagesEn)) {
-      expect(Object.hasOwn(en, key), `en collision ${key}`).toBe(false);
-      expect(Object.hasOwn(vi, key), `vi collision ${key}`).toBe(false);
+      expect(Object.hasOwn(en, key), `en missing ${key}`).toBe(true);
+      expect(Object.hasOwn(vi, key), `vi missing ${key}`).toBe(true);
+      expect(en[key], `en value ${key}`).toBe(pagesEn[key]);
+      expect(vi[key], `vi value ${key}`).toBe(pagesVi[key]);
     }
   });
 

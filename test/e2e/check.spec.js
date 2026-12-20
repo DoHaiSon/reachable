@@ -44,6 +44,7 @@ test("auto-starts full check with IP strip and fills results without sideways sc
   await expect(page.locator("#home")).toHaveCount(0);
   await expect(page.locator("#custom-host")).toHaveCount(0);
 
+  await expect(page.locator("canvas.bg-canvas")).toBeVisible();
   await expect(page.locator(".ip-bar")).toBeVisible();
   await expect(page.locator(".ip-addr")).toHaveText("203.0.113.42");
   await expect(page.locator(".ip-bar")).toContainText("IPv4");
@@ -54,6 +55,7 @@ test("auto-starts full check with IP strip and fills results without sideways sc
   await expect(page.locator(".cat-card")).toHaveCount(18);
   await expect(page.locator(".cat-card .cat-icon")).toHaveCount(18);
   await expect(page.locator(".worker-anim .worker-svg")).toHaveCount(1);
+  await expect(page.locator(".loading-stage")).toBeHidden({ timeout: 25000 });
   await expect(page.locator(".summary-line")).not.toHaveText("Checking your network…", { timeout: 25000 });
   await expect(page.locator('.cat-card[data-label="waiting"], .cat-card[data-label="checking"]')).toHaveCount(0, { timeout: 25000 });
   await expect(page.locator('.summary-actions .btn.primary:has-text("Check again")')).toBeVisible({ timeout: 25000 });
@@ -90,6 +92,16 @@ test("auto-starts full check with IP strip and fills results without sideways sc
     expect(sheetCheck.tileBoxes.length, "mobile tiles rendered").toBeGreaterThan(0);
     expect(sheetCheck.tileBoxes[0].height, "first mobile tile height").toBeGreaterThan(0);
     expect(sheetCheck.tileBoxes[0].bottom, "first mobile tile inside viewport").toBeLessThanOrEqual(sheetCheck.vh);
+  } else {
+    // Tablet & desktop modal renders multiple columns responsively.
+    const cols = await page.evaluate(() => {
+      const xs = [...document.querySelectorAll("dialog.panel .tile")].map((t) => Math.round(t.getBoundingClientRect().x));
+      return new Set(xs).size;
+    });
+    expect(cols, "desktop/tablet modal column count").toBeGreaterThanOrEqual(2);
+    if (viewport.width >= 1200) {
+      expect(cols, "wide PC modal renders 3 columns").toBeGreaterThanOrEqual(3);
+    }
   }
 
   // No service badge may overflow its tile link at any viewport width.
@@ -117,6 +129,25 @@ test("auto-starts full check with IP strip and fills results without sideways sc
   await page.keyboard.press("Escape");
   await expect(panel).toBeHidden();
 
+  expect(errors).toEqual([]);
+});
+
+test("shows loading stage while checking and reveals live results when skipped", async ({ page }) => {
+  const errors = watchErrors(page);
+  await page.goto("?demo&fake-speed=1");
+  await expect(page.locator(".ip-bar")).toBeVisible();
+  await expect(page.locator(".loading-stage")).toBeVisible();
+  await expect(page.locator(".stage-worker-svg")).toBeVisible();
+  await expect(page.locator(".summary")).toBeHidden();
+  await expect(page.locator(".cat-grid")).toBeHidden();
+  expect(await overflow(page), "loading stage").toBeLessThanOrEqual(0);
+  await page.locator('.loading-stage-actions .btn.primary:has-text("View live results")').click();
+  await expect(page.locator(".loading-stage")).toBeHidden();
+  await expect(page.locator(".summary")).toBeVisible();
+  await expect(page.locator(".cat-grid")).toBeVisible();
+  await expect(page.locator(".summary-line")).toHaveText("Checking your network…");
+  await page.locator('.summary-actions .btn:has-text("Stop")').click();
+  await expect(page.locator(".stopped-note")).toBeVisible();
   expect(errors).toEqual([]);
 });
 

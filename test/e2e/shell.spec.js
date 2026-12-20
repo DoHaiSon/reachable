@@ -45,11 +45,26 @@ for (const [path] of PAGES) {
     await expect(page.locator("#site-header .brand")).toBeVisible();
     await expect(page.locator("#site-footer .foot-line")).toBeVisible();
     await expect(page.locator("#site-footer .foot-link")).toHaveCount(3);
-    await expect(page.locator(".ambient-bg .orb")).toHaveCount(3);
+    await expect(page.locator("canvas.bg-canvas")).toBeVisible();
     await expect(page.locator("#main h1")).toBeVisible();
+    if (path === "") {
+      await expect(page.locator(".hero-chips .hero-chip")).toHaveCount(4);
+    } else if (path === "how.html") {
+      await expect(page.locator(".steps-grid > li")).toHaveCount(3);
+      await expect(page.locator(".legend-grid > li")).toHaveCount(4);
+      await expect(page.locator(".limits-grid > li")).toHaveCount(3);
+    } else if (path === "about.html") {
+      await expect(page.locator(".highlights-grid > li")).toHaveCount(4);
+      await expect(page.locator(".credits-card")).toBeVisible();
+      await expect(page.locator(".links-grid > a")).toHaveCount(4);
+    }
     const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
     expect(overflow, "no sideways scroll").toBeLessThanOrEqual(0);
     const phone = info.project.use.viewport.width <= 640;
+    if (!phone && info.project.use.viewport.width >= 1024) {
+      const barBox = await page.locator("#site-header .bar").boundingBox();
+      expect(barBox.width, "compact desktop navbar").toBeLessThan(900);
+    }
     await expect(page.locator("#tabbar")).toBeVisible({ visible: phone });
     await expect(page.locator(".mainnav")).toBeVisible({ visible: !phone });
     await expect(page.locator('meta[http-equiv="Content-Security-Policy"]')).toHaveCount(1);

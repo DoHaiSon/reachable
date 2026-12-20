@@ -1,5 +1,8 @@
 // Tiếng Việt. Same keys and placeholders as en.js.
+import pagesVi from "./pages-vi.js";
+
 export default {
+  ...pagesVi,
   "meta.description": "Kiểm tra mạng của bạn cho qua những dịch vụ nào, ngay trong trình duyệt.",
   "skip": "Đến nội dung",
   "nav.label": "Các trang",
@@ -17,10 +20,13 @@ export default {
   "check.title": "Mạng của bạn cho qua những dịch vụ nào?",
   "check.lead": "Xem mạng của bạn chặn những dịch vụ nào, theo từng danh mục. Mọi thứ chạy trong trình duyệt.",
   "how.title": "Cách hoạt động",
-  "how.lead": "Trang này sẽ giải thích từng bước và giới hạn của phép kiểm tra.",
+  "how.lead": "Cách từng phép thử chạy trong trình duyệt, ý nghĩa các trạng thái và giới hạn của phép kiểm tra.",
   "about.title": "Giới thiệu Reachable",
   "about.lead": "Công cụ miễn phí, mã nguồn mở của Do Hai Son. Không tài khoản, không máy chủ.",
   "loading": "Đang tải…",
+  "loading.title": "Đang kiểm tra mạng của bạn…",
+  "loading.sub": "Đang kiểm tra 181 dịch vụ ngay trên trình duyệt",
+  "loading.skip": "Xem kết quả trực tiếp",
   "load.error": "Phần này chưa tải được. Hãy tải lại trang để thử lại.",
   "run.quick": "Kiểm tra nhanh",
   "run.quick_note": "Khoảng 30 giây, thử một mẫu của mỗi danh mục",
