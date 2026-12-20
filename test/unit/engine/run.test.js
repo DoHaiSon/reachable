@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { createEngine, planRealRun, targetsOf, verdictOf } from "../../../src/engine/run.js";
+import { fakePeerConnection } from "./probe-fakes.js";
 
 const registry = JSON.parse(readFileSync(join(process.cwd(), "public/registry/registry.json"), "utf8"));
 const CONTROLS = ["connectivitycheck.gstatic.com", "www.cloudflare.com", "www.microsoft.com", "www.apple.com"];
@@ -300,17 +301,155 @@ describe("simulated networks", () => {
     try {
       const honest = await runEngine((host) => (host.endsWith(".invalid") ? "fail" : "ok"), { categories: ["search"] });
       const honestBase = honest.events.find((e) => e.type === "baseline");
-      expect(honestBase).toMatchObject({ type: "baseline", intercepted: false });
+      expect(honestBase).toMatchObject({ type: "baseline", intercepted: false, udp: null });
       expect(Number.isFinite(honestBase.r0)).toBe(true);
       if (perf) expect(bufferSize).toBe(2000);
 
       const portal = await runEngine(() => "ok", { categories: ["search"] });
-      expect(portal.events.find((e) => e.type === "baseline")).toMatchObject({ type: "baseline", intercepted: true });
+      expect(portal.events.find((e) => e.type === "baseline")).toMatchObject({ type: "baseline", intercepted: true, udp: null });
     } finally {
       if (perf) {
         if (original === undefined) delete perf.setResourceTimingBufferSize;
         else perf.setResourceTimingBufferSize = original;
       }
     }
+  });
+
+  it("checks UDP during baseline and marks needs_udp services udp_blocked when HTTPS passes", async () => {
+    const miniRegistry = {
+      categories: [{ id: "remote", order: 0 }],
+      services: [
+        { id: "screenconnect", name: "ScreenConnect", category: "remote", owner: "sc", popularity_rank: 1, needs_udp: true },
+        { id: "portal", name: "Portal", category: "remote", owner: "p", popularity_rank: 2 },
+      ],
+      hosts: [
+        { host: "sc.example", service: "screenconnect", plane: "web", role: "primary" },
+        { host: "portal.example", service: "portal", plane: "web", role: "primary" },
+      ],
+      capabilities: [],
+    };
+    const FailingPeer = fakePeerConnection({
+      "stun:stun.l.google.com:19302": { completeAt: 5 },
+      "stun:stun.cloudflare.com:3478": { completeAt: 5 },
+    });
+    const failedRun = await runEngine(
+      () => "ok",
+      { mode: "full", categories: ["remote"] },
+      { registry: miniRegistry, ctx: { fetchImpl: network(() => "ok"), RTCPeerConnectionImpl: FailingPeer, sleep: () => Promise.resolve() } },
+    );
+    expect(failedRun.events.find((e) => e.type === "baseline")).toMatchObject({ type: "baseline", udp: "fail" });
+    expect(failedRun.services.screenconnect.verdict).toEqual({
+      verdict: "partial",
+      reason: "udp_blocked",
+      excluded: false,
+      confidence: "high",
+    });
+    expect(failedRun.services.screenconnect.planes.at(-1)).toMatchObject({ type: "stun", outcome: "fail" });
+    expect(failedRun.services.portal.verdict).toMatchObject({ verdict: "ok", reason: "reachable" });
+
+    const OkPeer = fakePeerConnection({
+      "stun:stun.l.google.com:19302": { srflxAt: 5 },
+      "stun:stun.cloudflare.com:3478": {},
+    });
+    const okRun = await runEngine(
+      () => "ok",
+      { mode: "full", categories: ["remote"] },
+      { registry: miniRegistry, ctx: { fetchImpl: network(() => "ok"), RTCPeerConnectionImpl: OkPeer, sleep: () => Promise.resolve() } },
+    );
+    expect(okRun.events.find((e) => e.type === "baseline")).toMatchObject({ type: "baseline", udp: "ok" });
+    expect(okRun.services.screenconnect.verdict).toMatchObject({ verdict: "ok", reason: "reachable" });
+  });
+
+  it("reports provider_rejects from userCountry policy and live AI region probes", async () => {
+    const miniRegistry = {
+      categories: [{ id: "ai", order: 0 }],
+      services: [
+        { id: "openai", name: "OpenAI", category: "ai", owner: "openai", popularity_rank: 1, blocked_regions: ["HK"] },
+        { id: "claude", name: "Claude", category: "ai", owner: "anthropic", popularity_rank: 2 },
+        { id: "custom_ai", name: "Custom AI", category: "ai", owner: "cai", popularity_rank: 3, blocked_regions: ["HK"] },
+      ],
+      hosts: [
+        { host: "chatgpt.com", service: "openai", plane: "web", role: "primary" },
+        { host: "claude.ai", service: "claude", plane: "web", role: "primary" },
+        { host: "cai.example", service: "custom_ai", plane: "web", role: "primary" },
+      ],
+      capabilities: [],
+    };
+    const calls = [];
+    const customFetch = (url, init = {}) => {
+      calls.push(url);
+      const parsed = new URL(url);
+      if (parsed.hostname === "api.anthropic.com") {
+        return Promise.resolve({
+          status: 403,
+          ok: false,
+          text: async () => '{"error":{"message":"Not available in your region"}}',
+        });
+      }
+      if (init.signal?.aborted) return Promise.reject(new DOMException("aborted", "AbortError"));
+      return new Promise((resolve) => setTimeout(() => resolve({ ok: false, status: 0, type: "opaque" }), 1));
+    };
+    const engine = createEngine({
+      registry: miniRegistry,
+      ctx: { fetchImpl: customFetch, sleep: () => Promise.resolve() },
+      timeoutMs: 40,
+    });
+    const events = [];
+    await engine.start({ mode: "full", categories: ["ai"], hosts: [], userCountry: Promise.resolve("hk") }, (e) => events.push(e)).done;
+    const services = Object.fromEntries(events.filter((e) => e.type === "service").map((e) => [e.service, e]));
+    expect(services.openai.verdict).toEqual({
+      verdict: "provider_rejects",
+      reason: "provider_rejects",
+      excluded: false,
+      confidence: "high",
+    });
+    expect(calls.some((u) => u.startsWith("https://api.openai.com/"))).toBe(false);
+    expect(services.claude.verdict).toEqual({
+      verdict: "provider_rejects",
+      reason: "provider_rejects",
+      excluded: false,
+      confidence: "high",
+    });
+    expect(services.custom_ai.verdict).toEqual({
+      verdict: "provider_rejects",
+      reason: "provider_rejects",
+      excluded: false,
+      confidence: "high",
+    });
+  });
+
+  it("forwards baseline r0 into probeHost for r0-relative client_blocked detection", async () => {
+    const miniRegistry = {
+      categories: [{ id: "social", order: 0 }],
+      services: [{ id: "fb", name: "FB", category: "social", owner: "meta", popularity_rank: 1 }],
+      hosts: [{ host: "fb.example", service: "fb", plane: "web", role: "primary" }],
+      capabilities: [],
+    };
+    const fetchImpl = (url) => {
+      const host = new URL(url).hostname;
+      if (host === "fb.example") {
+        return new Promise((_resolve, reject) => setTimeout(() => reject(new TypeError("Failed to fetch")), 2));
+      }
+      return new Promise((resolve) => setTimeout(() => resolve({ ok: false, status: 0, type: "opaque" }), 25));
+    };
+    let readCount = 0;
+    const engine = createEngine({
+      registry: miniRegistry,
+      ctx: {
+        fetchImpl,
+        sleep: () => Promise.resolve(),
+        getResourceEntries: (url) => {
+          if (!url.includes("fb.example")) return [];
+          return (readCount++ % 2 === 0) ? [] : [{ duration: 4 }];
+        },
+        getResourceCount: () => 10,
+      },
+      timeoutMs: 100,
+    });
+    const events = [];
+    await engine.start({ mode: "full", categories: ["social"], hosts: [] }, (e) => events.push(e)).done;
+    const fb = events.find((e) => e.type === "service" && e.service === "fb");
+    expect(fb.planes[0].hint).toBe("client_blocked");
+    expect(fb.verdict).toEqual({ verdict: "unknown", reason: "client_blocked", excluded: true, confidence: "low" });
   });
 });

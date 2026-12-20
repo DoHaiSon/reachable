@@ -127,6 +127,7 @@ export default {
   "reason.steps_unknown": "Chưa đủ bước trả lời để kết luận",
   "reason.provider_rejects": "Nhà cung cấp từ chối yêu cầu từ vùng này",
   "reason.step_blocked": "Một bước cần thiết không trả lời",
+  "reason.udp_blocked": "Trang web vào được, nhưng mạng này chặn lưu lượng UDP nên kết nối điều khiển từ xa, VPN hoặc gọi thoại có thể không kết nối được",
   "verdict.ok": "Thông",
   "verdict.partial": "Một phần",
   "verdict.blocked": "Bị chặn",

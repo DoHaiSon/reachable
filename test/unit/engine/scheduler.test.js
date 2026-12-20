@@ -273,11 +273,11 @@ describe("createRun quick mode", () => {
     await done;
   });
 
-  it("uses the plan defaults: 12 in flight, 30 s budget", async () => {
+  it("uses the plan defaults: 20 in flight, 30 s budget", async () => {
     const registry = makeRegistry({ ai: rows("a", 20), video: rows("v", 20) });
     const fake = fakeProbe(() => ({ verdict: "ok", excluded: false, delay: 31000 }));
     const summary = await drive(createRun({ registry, probeService: fake.probe, mode: "quick", now }));
-    expect(fake.maxInFlight).toBe(12);
+    expect(fake.maxInFlight).toBe(20);
     expect(summary.reason).toBe("budget");
   });
 
@@ -387,7 +387,7 @@ describe("concurrency", () => {
     }
     await vi.runAllTimersAsync();
     await done;
-    expect(Math.min(...seen)).toBe(12);
+    expect(Math.min(...seen)).toBe(20);
   });
 
   it("slows a run down when failures jump", async () => {
