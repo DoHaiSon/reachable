@@ -38,7 +38,7 @@ function fakePage(hostname, readyState = "complete", idle = true) {
 }
 
 describe("google tag", () => {
-  it("uses the measurement ID shared with File Drop and the live host", () => {
+  it("uses the measurement ID shared with the author's other sites and the live host", () => {
     expect(GTAG_ID).toBe("G-F4TYWWTYBS");
     expect(LIVE_HOST).toBe("dohaison.github.io");
   });
