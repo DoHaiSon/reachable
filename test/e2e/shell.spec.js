@@ -52,14 +52,32 @@ for (const [path] of PAGES) {
       await expect(page.locator(".hero-chips .hero-chip")).toHaveCount(4);
     } else if (path === "how.html") {
       await expect(page.locator("#splash")).toHaveCount(0);
+      const heroSvg = page.locator(".visual-stage svg");
+      await expect(heroSvg).toBeVisible();
+      const heroBox = await heroSvg.boundingBox();
+      expect(heroBox.width).toBeGreaterThan(0);
+      expect(heroBox.height).toBeGreaterThan(0);
       await expect(page.locator(".steps-grid > li")).toHaveCount(3);
+      await expect(page.locator(".step-visual svg")).toHaveCount(3);
+      for (const mini of await page.locator(".step-visual svg").all()) {
+        const box = await mini.boundingBox();
+        expect(box.width).toBeGreaterThan(0);
+        expect(box.height).toBeGreaterThan(0);
+      }
       await expect(page.locator(".legend-grid > li")).toHaveCount(4);
       await expect(page.locator(".limits-grid > li")).toHaveCount(3);
+      expect(await page.evaluate(() => document.body.innerText)).not.toMatch(/filedrop|file drop/i);
     } else if (path === "about.html") {
       await expect(page.locator("#splash")).toHaveCount(0);
+      const heroSvg = page.locator(".visual-stage svg");
+      await expect(heroSvg).toBeVisible();
+      const heroBox = await heroSvg.boundingBox();
+      expect(heroBox.width).toBeGreaterThan(0);
+      expect(heroBox.height).toBeGreaterThan(0);
       await expect(page.locator(".highlights-grid > li")).toHaveCount(4);
       await expect(page.locator(".credits-card")).toBeVisible();
-      await expect(page.locator(".links-grid > a")).toHaveCount(4);
+      await expect(page.locator(".links-grid > a")).toHaveCount(3);
+      expect(await page.evaluate(() => document.body.innerText)).not.toMatch(/filedrop|file drop/i);
     }
     const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
     expect(overflow, "no sideways scroll").toBeLessThanOrEqual(0);

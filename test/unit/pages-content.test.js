@@ -5,7 +5,7 @@ import vi from "../../src/i18n/vi.js";
 import pagesEn from "../../src/i18n/pages-en.js";
 import pagesVi from "../../src/i18n/pages-vi.js";
 import { AUTHOR_NAME, AUTHOR_URL, DISCLAIMER_URL, REPO_URL, escapeHtml } from "../../src/shell.js";
-import { FILEDROP_URL, aboutContentHtml, heroChipsHtml, howContentHtml } from "../../src/pages-content.js";
+import { aboutContentHtml, heroChipsHtml, howContentHtml } from "../../src/pages-content.js";
 
 const placeholders = (text) => (String(text).match(/\{\w+\}/g) || []).sort().join(",");
 
@@ -95,6 +95,13 @@ describe("pages-content HTML builders", () => {
     expect(html).not.toContain("undefined");
 
     const doc = new DOMParser().parseFromString(html, "text/html");
+    const heroSvg = doc.querySelector(".visual-stage svg.how-pipeline-svg");
+    expect(heroSvg).not.toBeNull();
+    expect(heroSvg.getAttribute("viewBox")).toBe("0 0 720 210");
+    expect(doc.querySelector("style")).toBeNull();
+    expect(html).not.toMatch(/\sstyle=/i);
+    expect(html).not.toMatch(/filedrop|file drop/i);
+
     const sections = [...doc.querySelectorAll("section.wrap.info-section")];
     expect(sections).toHaveLength(3);
 
@@ -104,6 +111,9 @@ describe("pages-content HTML builders", () => {
       expect(step.querySelector("h3[data-i18n]")).not.toBeNull();
       expect(step.querySelector("p[data-i18n]")).not.toBeNull();
       expect(step.querySelector("svg.icon")).not.toBeNull();
+      const miniSvg = step.querySelector(".step-visual svg");
+      expect(miniSvg).not.toBeNull();
+      expect(miniSvg.getAttribute("viewBox")).toBe("0 0 220 96");
     }
 
     const legendCards = [...sections[1].querySelectorAll(".legend-grid > li")];
@@ -136,6 +146,13 @@ describe("pages-content HTML builders", () => {
     expect(html).not.toContain("undefined");
 
     const doc = new DOMParser().parseFromString(html, "text/html");
+    const heroSvg = doc.querySelector(".visual-stage svg.about-privacy-svg");
+    expect(heroSvg).not.toBeNull();
+    expect(heroSvg.getAttribute("viewBox")).toBe("0 0 720 210");
+    expect(doc.querySelector("style")).toBeNull();
+    expect(html).not.toMatch(/\sstyle=/i);
+    expect(html).not.toMatch(/filedrop|file drop/i);
+
     const sections = [...doc.querySelectorAll("section.wrap.info-section")];
     expect(sections).toHaveLength(3);
 
@@ -149,7 +166,6 @@ describe("pages-content HTML builders", () => {
     const links = [...sections[2].querySelectorAll(".links-grid > a")];
     expect(links.map((a) => a.getAttribute("href"))).toEqual([
       AUTHOR_URL,
-      FILEDROP_URL,
       REPO_URL,
       DISCLAIMER_URL,
     ]);
@@ -181,11 +197,14 @@ describe("pages-content HTML builders", () => {
     expect(html).toContain("https://example.com/?a=1&amp;b=&quot;2&quot;");
   });
 
-  it("renders cleanly with Vietnamese dictionary via helpers", () => {
+  it("renders cleanly with Vietnamese dictionary via helpers without File Drop references", () => {
     const { helpers } = makeHelpers(pagesVi);
     const combined = heroChipsHtml(helpers) + howContentHtml(helpers) + aboutContentHtml(helpers);
     expect(combined).toContain("Chạy ngay trên trình duyệt");
     expect(combined).toContain("Đo nền &amp; kiểm tra đánh chặn");
     expect(combined).toContain("Miễn phí &amp; Mã nguồn mở");
+    expect(combined).toContain("Trình duyệt");
+    expect(combined).toContain("Không có máy chủ");
+    expect(combined).not.toMatch(/filedrop|file drop/i);
   });
 });
