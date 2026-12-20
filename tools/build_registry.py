@@ -25,6 +25,8 @@ import yaml
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SOURCE = os.path.join(ROOT, "registry", "services.yaml")
 OUTPUT = os.path.join(ROOT, "public", "registry", "registry.json")
+ICONS_DIR = os.path.join(ROOT, "public", "icons")
+ICON_EXTENSIONS = ("svg", "png", "webp", "ico", "jpg")
 
 # Fixed by the phase 1 contracts, in plan section 17 order.
 CATEGORY_IDS = [
@@ -283,7 +285,31 @@ def _build_capabilities(source, services, host_rows, problems):
     return out
 
 
-def build(source, generated_at):
+def _resolve_icon(sid, icons_dir):
+    """Return the icon metadata for a service based on local icon files.
+
+    Parameters
+    ----------
+    sid
+        Service identifier.
+    icons_dir
+        Directory containing local icon files, or None.
+
+    Returns
+    -------
+    Dictionary ``{"source": "local", "path": "icons/<id>.<ext>"}`` when a
+    non-empty matching icon exists, otherwise ``{"source": "monogram"}``.
+    """
+    if icons_dir:
+        for ext in ICON_EXTENSIONS:
+            filename = f"{sid}.{ext}"
+            path = os.path.join(icons_dir, filename)
+            if os.path.isfile(path) and os.path.getsize(path) > 0:
+                return {"source": "local", "path": f"icons/{filename}"}
+    return {"source": "monogram"}
+
+
+def build(source, generated_at, icons_dir=None):
     """Check the source and build the registry.
 
     Parameters
@@ -292,6 +318,8 @@ def build(source, generated_at):
         Mapping read from ``registry/services.yaml``.
     generated_at
         ISO 8601 UTC time written into the registry.
+    icons_dir
+        Optional directory containing local ``<id>.<ext>`` icons.
 
     Returns
     -------
@@ -356,7 +384,7 @@ def build(source, generated_at):
             "popularity_rank": service.get("popularity_rank"),
             "homepage": service.get("homepage"),
             "geo_restricted": geo,
-            "icon": {"source": "monogram"},
+            "icon": _resolve_icon(sid, icons_dir),
         }
         host_rows.extend(_build_hosts(service, problems, seen_hosts))
 
@@ -445,13 +473,14 @@ def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--source", default=SOURCE, help="registry YAML")
     parser.add_argument("--output", default=OUTPUT, help="registry JSON to write or check")
+    parser.add_argument("--icons-dir", default=ICONS_DIR, help="directory containing local service icons")
     parser.add_argument("--check", action="store_true", help="only check the output is up to date")
     args = parser.parse_args(argv)
 
     with open(args.source, encoding="utf-8") as handle:
         source = yaml.safe_load(handle)
     try:
-        registry = build(source, utc_now())
+        registry = build(source, utc_now(), icons_dir=args.icons_dir)
     except RegistryError as error:
         print(f"build_registry: {error}", file=sys.stderr)
         for problem in error.problems:

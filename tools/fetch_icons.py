@@ -18,6 +18,7 @@ The CSV needs the columns ``id``, ``name``, ``category``, ``homepage``.
 """
 
 import argparse
+import concurrent.futures
 import csv
 import json
 import os
@@ -25,6 +26,7 @@ import re
 import socket
 import struct
 import sys
+import threading
 import time
 import urllib.error
 import urllib.parse
@@ -34,10 +36,14 @@ from html.parser import HTMLParser
 
 USER_AGENT = "ReachableIconBot/0.1 (+https://github.com/DoHaiSon/reachable)"
 MIN_SIZE = 64
+FALLBACK_MIN_SIZE = 32
 MAX_PAGE_BYTES = 1_500_000
 MAX_ICON_BYTES = 2_000_000
+MAX_SAVE_BYTES = 150_000
 TIMEOUT = 15
 HOST_DELAY = 1.0
+ALLOWED_FORMATS = {"svg", "png", "ico", "webp", "jpeg"}
+ICON_EXTENSIONS = ("svg", "png", "webp", "ico", "jpg")
 
 
 class FetchError(Exception):
@@ -347,7 +353,8 @@ def svg_is_safe(data):
     The prototype only checks; the build step will strip these parts.
     """
     text = data.decode("utf-8", "replace").lower()
-    if "<script" in text or "javascript:" in text or re.search(r"\son[a-z]+\s*=", text):
+    if ("<script" in text or "<foreignobject" in text or "javascript:" in text
+            or re.search(r"\son[a-z]+\s*=", text)):
         return False
     for ref in re.findall(r"(?:xlink:)?href\s*=\s*[\"']([^\"']+)", text):
         if not ref.startswith("#") and not ref.startswith("data:"):
@@ -410,6 +417,16 @@ class PoliteClient:
         self.opener = opener or urllib.request.build_opener()
         self.last_hit = {}
         self.robots = {}
+        self._lock = threading.Lock()
+        self._host_locks = {}
+
+    def _get_host_lock(self, key):
+        with self._lock:
+            lock = self._host_locks.get(key)
+            if lock is None:
+                lock = threading.Lock()
+                self._host_locks[key] = lock
+            return lock
 
     def _wait(self, host):
         """Sleep until the host may be asked again.
@@ -419,12 +436,13 @@ class PoliteClient:
         host
             Host name.
         """
-        last = self.last_hit.get(host)
-        if last is not None:
-            pause = self.delay - (time.monotonic() - last)
-            if pause > 0:
-                time.sleep(pause)
-        self.last_hit[host] = time.monotonic()
+        with self._get_host_lock(host):
+            last = self.last_hit.get(host)
+            if last is not None:
+                pause = self.delay - (time.monotonic() - last)
+                if pause > 0:
+                    time.sleep(pause)
+            self.last_hit[host] = time.monotonic()
 
     def get(self, url, limit, check_robots=True):
         """Download a URL.
@@ -493,20 +511,77 @@ class PoliteClient:
         """
         parts = urllib.parse.urlsplit(url)
         key = f"{parts.scheme}://{parts.netloc}"
-        if key not in self.robots:
-            rules = urllib.robotparser.RobotFileParser()
+        with self._get_host_lock(f"robots:{key}"):
+            if key not in self.robots:
+                rules = urllib.robotparser.RobotFileParser()
+                try:
+                    _, _, _, body = self.get(key + "/robots.txt", 500_000, check_robots=False)
+                    rules.parse(body.decode("utf-8", "replace").splitlines())
+                except FetchError as error:
+                    if error.reason in ("egress_blocked",):
+                        raise
+                    rules.parse([])
+                self.robots[key] = rules
+            rules = self.robots[key]
+        return rules.can_fetch(USER_AGENT, url)
+
+
+def _fallback_hosts(host):
+    """Yield ``host`` and, when it is a subdomain, its immediate parent domain."""
+    yield host
+    parts = host.split(".")
+    if len(parts) >= 3:
+        parent_parts = parts[1:]
+        if len(parent_parts) >= 3 or parent_parts[0] not in ("co", "com", "org", "net", "edu", "gov", "ac", "mil"):
+            yield ".".join(parent_parts)
+
+
+def fetch_fallback_icon(client, homepage, max_save_bytes=MAX_SAVE_BYTES):
+    """Fetch a fallback icon from public favicon services for a homepage host.
+
+    Tries Google's favicon service first (64px) and falls back to DuckDuckGo's
+    icon service, accepting SVGs or rasters of at least ``FALLBACK_MIN_SIZE`` px.
+
+    Parameters
+    ----------
+    client
+        A ``PoliteClient``.
+    homepage
+        Homepage URL whose hostname is queried.
+    max_save_bytes
+        Maximum accepted byte size for the icon file.
+
+    Returns
+    -------
+    Candidate result dictionary when a valid fallback icon is found, else None.
+    """
+    host = urllib.parse.urlsplit(homepage).hostname
+    if not host:
+        return None
+    for target_host in _fallback_hosts(host):
+        encoded_host = urllib.parse.quote(target_host, safe="")
+        sources = (
+            ("fallback_google", f"https://www.google.com/s2/favicons?domain={encoded_host}&sz=64"),
+            ("fallback_ddg", f"https://icons.duckduckgo.com/ip3/{encoded_host}.ico"),
+        )
+        for step_name, url in sources:
             try:
-                _, _, _, body = self.get(key + "/robots.txt", 500_000, check_robots=False)
-                rules.parse(body.decode("utf-8", "replace").splitlines())
-            except FetchError as error:
-                if error.reason in ("egress_blocked",):
-                    raise
-                rules.parse([])
-            self.robots[key] = rules
-        return self.robots[key].can_fetch(USER_AGENT, url)
+                _, _, _, data = client.get(url, MAX_ICON_BYTES, check_robots=False)
+            except FetchError:
+                continue
+            if len(data) > max_save_bytes:
+                continue
+            fmt, edge = image_info(data)
+            if fmt not in ALLOWED_FORMATS:
+                continue
+            if fmt == "svg" and not svg_is_safe(data):
+                continue
+            if fmt == "svg" or (edge is not None and edge >= FALLBACK_MIN_SIZE):
+                return {"step": step_name, "format": fmt, "edge": edge, "icon_url": url, "data": data}
+    return None
 
 
-def fetch_service_icon(client, homepage):
+def fetch_service_icon(client, homepage, fallback=False, max_save_bytes=MAX_SAVE_BYTES):
     """Find the best official icon for one homepage.
 
     Parameters
@@ -515,6 +590,11 @@ def fetch_service_icon(client, homepage):
         A ``PoliteClient``.
     homepage
         Homepage URL.
+    fallback
+        When true, fall back to Google/DuckDuckGo favicon services on failure or
+        accept a >=32px fallback when the primary icon is missing or blocked.
+    max_save_bytes
+        Maximum icon size in bytes to accept.
 
     Returns
     -------
@@ -523,57 +603,119 @@ def fetch_service_icon(client, homepage):
     """
     result = {"final_url": None, "status": None, "step": None, "format": None, "edge": None,
               "icon_url": None, "data": None, "tried": 0, "notes": []}
+    best = None
     try:
         final_url, _, ctype, body = client.get(homepage, MAX_PAGE_BYTES)
+        result["final_url"] = final_url
+        if looks_like_challenge(403, body) and b"<link" not in body[:50000].lower():
+            result["status"] = "bot_check"
+        else:
+            html = body.decode("utf-8", "replace")
+            candidates, manifest = find_candidates(html, final_url)
+            if manifest:
+                try:
+                    _, _, _, text = client.get(manifest, 500_000)
+                    extra = manifest_candidates(text.decode("utf-8", "replace"), manifest)
+                    position = next((i for i, c in enumerate(candidates) if c["step"] == 4), len(candidates))
+                    candidates[position:position] = extra
+                except FetchError as error:
+                    result["notes"].append(f"manifest {error.reason}")
+            for candidate in candidates:
+                result["tried"] += 1
+                try:
+                    _, _, _, data = client.get(candidate["url"], MAX_ICON_BYTES)
+                except FetchError as error:
+                    result["notes"].append(f"step{candidate['step']} {error.reason}")
+                    continue
+                fmt, edge = image_info(data)
+                if fmt is None:
+                    result["notes"].append(f"step{candidate['step']} not_an_image")
+                    continue
+                if fmt not in ALLOWED_FORMATS:
+                    result["notes"].append(f"step{candidate['step']} unsupported_format_{fmt}")
+                    continue
+                if fmt == "svg" and not svg_is_safe(data):
+                    result["notes"].append(f"step{candidate['step']} svg_unsafe")
+                    continue
+                if len(data) > max_save_bytes:
+                    result["notes"].append(f"step{candidate['step']} too_large_to_bundle")
+                    continue
+                found = {"step": candidate["step"], "format": fmt, "edge": edge, "icon_url": candidate["url"], "data": data}
+                if is_usable(fmt, edge):
+                    result.update(found)
+                    result["status"] = "ok"
+                    return result
+                if best is None or (edge or 0) > (best["edge"] or 0):
+                    best = found
+            if best is not None:
+                result.update(best)
+                result["status"] = "too_small"
+            else:
+                result["status"] = "no_icon"
     except FetchError as error:
         result["status"] = error.reason
         result["notes"].append(error.detail)
-        return result
-    result["final_url"] = final_url
-    if looks_like_challenge(403, body) and b"<link" not in body[:50000].lower():
-        result["status"] = "bot_check"
-        return result
-    html = body.decode("utf-8", "replace")
-    candidates, manifest = find_candidates(html, final_url)
-    if manifest:
-        try:
-            _, _, _, text = client.get(manifest, 500_000)
-            extra = manifest_candidates(text.decode("utf-8", "replace"), manifest)
-            position = next((i for i, c in enumerate(candidates) if c["step"] == 4), len(candidates))
-            candidates[position:position] = extra
-        except FetchError as error:
-            result["notes"].append(f"manifest {error.reason}")
-    best = None
-    for candidate in candidates:
-        result["tried"] += 1
-        try:
-            _, _, _, data = client.get(candidate["url"], MAX_ICON_BYTES)
-        except FetchError as error:
-            result["notes"].append(f"step{candidate['step']} {error.reason}")
-            continue
-        fmt, edge = image_info(data)
-        if fmt is None:
-            result["notes"].append(f"step{candidate['step']} not_an_image")
-            continue
-        if fmt == "svg" and not svg_is_safe(data):
-            result["notes"].append(f"step{candidate['step']} svg_needs_cleanup")
-        found = {"step": candidate["step"], "format": fmt, "edge": edge, "icon_url": candidate["url"], "data": data}
-        if is_usable(fmt, edge):
-            result.update(found)
+
+    if fallback and result["status"] != "ok":
+        fb = fetch_fallback_icon(client, homepage, max_save_bytes=max_save_bytes)
+        if fb is not None:
+            result.update(fb)
             result["status"] = "ok"
+            result["notes"].append(f"fallback:{fb['step']}")
             return result
-        if best is None or (edge or 0) > (best["edge"] or 0):
-            best = found
-    if best is not None:
-        result.update(best)
-        result["status"] = "too_small"
-    else:
-        result["status"] = "no_icon"
+        if best is not None and (best["format"] == "svg" or (best["edge"] or 0) >= FALLBACK_MIN_SIZE):
+            result.update(best)
+            result["status"] = "ok"
+            result["step"] = "fallback_primary"
+            result["notes"].append("fallback:primary_small")
+            return result
     return result
 
 
-def run(rows, client, save_dir=None, log=sys.stderr):
-    """Fetch icons for many services, one request at a time.
+def load_services(path):
+    """Load services from a CSV or YAML registry file.
+
+    Parameters
+    ----------
+    path
+        Path to a ``.csv``, ``.yaml``, or ``.yml`` file.
+
+    Returns
+    -------
+    List of service dictionaries with ``id``, ``name``, ``category``, ``homepage``.
+    """
+    if path.lower().endswith((".yaml", ".yml")):
+        import yaml
+        with open(path, encoding="utf-8") as handle:
+            data = yaml.safe_load(handle)
+        return [
+            {
+                "id": svc["id"],
+                "name": svc["name"],
+                "category": svc["category"],
+                "homepage": svc["homepage"],
+            }
+            for svc in (data.get("services") or [])
+        ]
+    with open(path, newline="", encoding="utf-8") as handle:
+        return list(csv.DictReader(handle))
+
+
+def _save_icon(save_dir, sid, fmt, data):
+    """Write a validated icon to ``save_dir/<id>.<ext>``, replacing prior extensions."""
+    os.makedirs(save_dir, exist_ok=True)
+    extension = "jpg" if fmt == "jpeg" else fmt
+    safe_id = os.path.basename(sid)
+    for old_ext in ICON_EXTENSIONS:
+        old_path = os.path.join(save_dir, f"{safe_id}.{old_ext}")
+        if old_ext != extension and os.path.exists(old_path):
+            os.remove(old_path)
+    with open(os.path.join(save_dir, f"{safe_id}.{extension}"), "wb") as handle:
+        handle.write(data)
+
+
+def run(rows, client, save_dir=None, log=sys.stderr, workers=1, fallback=False):
+    """Fetch icons for many services, optionally concurrently.
 
     Parameters
     ----------
@@ -582,26 +724,39 @@ def run(rows, client, save_dir=None, log=sys.stderr):
     client
         A ``PoliteClient``.
     save_dir
-        Optional folder where usable icons are written for visual review.
+        Optional folder where usable icons are written.
     log
         Stream for progress lines.
+    workers
+        Number of concurrent worker threads.
+    fallback
+        Whether to fall back to public favicon services when primary fetch fails.
 
     Returns
     -------
     Report dictionary with ``services`` and ``summary``.
     """
-    services = []
-    for row in rows:
-        outcome = fetch_service_icon(client, row["homepage"])
+    row_list = list(rows)
+    log_lock = threading.Lock()
+    save_lock = threading.Lock()
+
+    def process(row):
+        outcome = fetch_service_icon(client, row["homepage"], fallback=fallback)
         data = outcome.pop("data")
-        if save_dir and data and outcome["status"] in ("ok", "too_small"):
-            os.makedirs(save_dir, exist_ok=True)
-            extension = outcome["format"] if outcome["format"] != "jpeg" else "jpg"
-            with open(os.path.join(save_dir, os.path.basename(f"{row['id']}.{extension}")), "wb") as handle:
-                handle.write(data)
+        should_save = outcome["status"] == "ok" or (not fallback and outcome["status"] == "too_small")
+        if save_dir and data and should_save and outcome["format"] in ALLOWED_FORMATS:
+            with save_lock:
+                _save_icon(save_dir, row["id"], outcome["format"], data)
         outcome.update({"id": row["id"], "name": row["name"], "category": row["category"], "homepage": row["homepage"]})
-        services.append(outcome)
-        print(f"{row['id']:<16} {outcome['status']:<15} step={outcome['step']} {outcome['format']} {outcome['edge']}", file=log)
+        with log_lock:
+            print(f"{row['id']:<16} {outcome['status']:<15} step={outcome['step']} {outcome['format']} {outcome['edge']}", file=log)
+        return outcome
+
+    if workers <= 1:
+        services = [process(row) for row in row_list]
+    else:
+        with concurrent.futures.ThreadPoolExecutor(max_workers=workers) as executor:
+            services = list(executor.map(process, row_list))
     return {"services": services, "summary": summarize(services)}
 
 
@@ -644,15 +799,23 @@ def main(argv=None):
     Process exit code.
     """
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    parser.add_argument("services", help="CSV with id, name, category, homepage")
-    parser.add_argument("--report", required=True, help="where to write the JSON report")
-    parser.add_argument("--save", help="folder for downloaded icons (not committed)")
+    parser.add_argument("services", nargs="?", help="CSV or YAML file with services")
+    parser.add_argument("--registry", help="YAML or CSV file with services")
+    parser.add_argument("--report", help="where to write the JSON report")
+    parser.add_argument("--save", help="folder for downloaded icons")
+    parser.add_argument("--workers", type=int, default=1, help="number of concurrent workers")
+    parser.add_argument("--delay", type=float, default=HOST_DELAY, help="per-host delay in seconds")
+    parser.add_argument("--no-fallback", action="store_true", help="disable Google/DuckDuckGo favicon fallback")
     args = parser.parse_args(argv)
-    with open(args.services, newline="", encoding="utf-8") as handle:
-        rows = list(csv.DictReader(handle))
-    report = run(rows, PoliteClient(), args.save)
-    with open(args.report, "w", encoding="utf-8") as handle:
-        json.dump(report, handle, indent=2, ensure_ascii=False)
+    source_path = args.registry or args.services
+    if not source_path:
+        parser.error("provide a services file or --registry")
+    rows = load_services(source_path)
+    report = run(rows, PoliteClient(delay=args.delay), args.save, workers=max(1, args.workers),
+                 fallback=not args.no_fallback)
+    if args.report:
+        with open(args.report, "w", encoding="utf-8") as handle:
+            json.dump(report, handle, indent=2, ensure_ascii=False)
     summary = report["summary"]
     print(f"usable official icons: {summary['usable']}/{summary['total']} ({summary['usable_share']:.0%})")
     return 0
