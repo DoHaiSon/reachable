@@ -269,7 +269,7 @@ def test_to_json_is_valid_json_with_one_item_per_line():
 def test_repository_registry_is_valid_and_up_to_date():
     with open(br.SOURCE, encoding="utf-8") as handle:
         source = yaml.safe_load(handle)
-    reg = br.build(source, NOW)
+    reg = br.build(source, NOW, icons_dir=br.ICONS_DIR)
     assert len(reg["services"]) == 181
     vn = [s for s in reg["services"] if s["category"] == "vn_public"]
     assert vn[0]["id"] == "vneid" and vn[0]["geo_restricted"] == "VN"
