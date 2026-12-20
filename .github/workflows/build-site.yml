@@ -25,6 +25,7 @@ on:
       - "package.json"
       - "package-lock.json"
       - "vite.config.js"
+      - "tools/og/**"
       - "playwright.config.js"
       - ".github/workflows/build-site.yml"
   workflow_dispatch:
