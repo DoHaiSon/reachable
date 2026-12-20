@@ -1,16 +1,16 @@
 /**
- * Google tag, loaded the way File Drop and Calls For Papers Tracker load it: only
- * on the live site, only once the page has finished loading and the browser is
- * idle, and as an async script, so it never slows the first view. When the
- * script is blocked or fails, nothing else on the page changes.
+ * Google tag, shared with the author's other sites and loaded only on the live
+ * site, only once the page has finished loading and the browser is idle, and as
+ * an async script, so it never slows the first view. When the script is blocked
+ * or fails, nothing else on the page changes.
  *
  * Only page views are counted. No probe result, domain, service name, network
  * name or country ever goes to the tag (plan section 11.8).
  *
- * The site shares File Drop's Google tag. An empty ``GTAG_ID`` turns it off.
+ * An empty ``GTAG_ID`` turns it off.
  */
 
-/** Google Analytics measurement ID, shared with File Drop. Empty: no tag. */
+/** Google Analytics measurement ID, shared with the author's other sites. Empty: no tag. */
 export const GTAG_ID = "G-F4TYWWTYBS";
 
 /** Host of the live site. Previews, local runs and tests send nothing. */
