@@ -123,6 +123,47 @@ def test_duplicate_host_fails_even_across_services():
     assert "already listed by service s-social" in problems_of(src)
 
 
+def test_host_port_subprotocol_protocol_and_same_service_multi_plane():
+    src = minimal_source()
+    src["services"][0]["hosts"] = [
+        {"host": "www.social.example", "plane": "web"},
+        {"host": "www.social.example", "plane": "realtime", "path": "/ws/chat", "subprotocol": "binary"},
+        {"host": "stream.social.example", "plane": "realtime", "port": 9443, "path": "/ws"},
+        {"host": "stun.social.example", "plane": "realtime", "protocol": "stun", "port": 3478},
+    ]
+    hosts = br.build(src, NOW)["hosts"]
+    assert hosts[0] == {"host": "www.social.example", "service": "s-social", "plane": "web",
+                        "role": "primary", "sample_ok": False, "path": None}
+    assert hosts[1]["plane"] == "realtime" and hosts[1]["subprotocol"] == "binary"
+    assert "port" not in hosts[1] and "protocol" not in hosts[1]
+    assert hosts[2]["port"] == 9443 and hosts[2]["path"] == "/ws"
+    assert hosts[3]["protocol"] == "stun" and hosts[3]["port"] == 3478
+
+    # Same service cannot duplicate the same (host, plane, protocol, port).
+    dup = copy.deepcopy(src)
+    dup["services"][0]["hosts"].append({"host": "www.social.example", "plane": "web", "protocol": "https"})
+    assert "duplicate host entry" in problems_of(dup)
+
+    # Another service still cannot reuse the hostname on a different plane.
+    cross = copy.deepcopy(src)
+    cross["services"][1]["hosts"].append({"host": "www.social.example", "plane": "realtime"})
+    assert "already listed by service s-social" in problems_of(cross)
+
+    # Invalid port, subprotocol and protocol values fail validation.
+    bad = minimal_source()
+    bad["services"][0]["hosts"] = [
+        {"host": "a.social.example", "plane": "realtime", "port": 0},
+        {"host": "b.social.example", "plane": "realtime", "port": 70000},
+        {"host": "c.social.example", "plane": "realtime", "port": True},
+        {"host": "d.social.example", "plane": "realtime", "subprotocol": "  "},
+        {"host": "e.social.example", "plane": "realtime", "protocol": "quic"},
+    ]
+    text = problems_of(bad)
+    assert text.count("port must be an integer between 1 and 65535") == 3
+    assert "subprotocol must be a non-empty string" in text
+    assert "protocol must be one of https, ws, stun" in text
+
+
 @pytest.mark.parametrize("host", ["WWW.EXAMPLE.COM", "https://a.example", "a.example/", "nodot", "a..example"])
 def test_bad_host_names_fail(host):
     src = minimal_source()

@@ -56,6 +56,13 @@ describe("probeUrl", () => {
     expect(probeUrl(ws)).toMatch(/^wss:\/\/ws\.example\.com\/\?r=/);
     expect(probeUrl(ws)).not.toBe(probeUrl(ws));
   });
+
+  it("supports custom port and omits r for explicit WebSocket paths", () => {
+    expect(probeUrl({ host: "stream.example.com", type: "ws", port: 9443, path: "/ws" })).toBe("wss://stream.example.com:9443/ws");
+    expect(probeUrl({ host: "api.example.com", type: "ws", path: "/apiws" })).toBe("wss://api.example.com/apiws");
+    expect(probeUrl({ host: "chat.example.com", type: "ws", path: "/" })).toBe("wss://chat.example.com/");
+    expect(probeUrl({ host: "alt.example.com", type: "https", port: 8443 })).toBe("https://alt.example.com:8443/favicon.ico");
+  });
 });
 
 describe("buildHttpsStrategies", () => {
@@ -422,6 +429,18 @@ describe("probeHost over wss", () => {
     expect(result).toMatchObject({ outcome: "timeout", attempt: 1, hint: "silent_drop" });
     expect(WebSocketImpl.sockets).toHaveLength(1);
     expect(WebSocketImpl.sockets.every((s) => s.closed)).toBe(true);
+  });
+
+  it("passes subprotocol and omits it when not set", async () => {
+    const WebSocketImpl = fakeWebSocket({ delay: 20, ok: true });
+    await settle(probeHost({ ...target, path: "/apiws", port: 8443, subprotocol: "binary" }, { WebSocketImpl, now, timeoutMs: 3000 }), 100);
+    expect(WebSocketImpl.sockets[0].url).toBe("wss://ws.example.com:8443/apiws");
+    expect(WebSocketImpl.sockets[0].subprotocol).toBe("binary");
+    expect(WebSocketImpl.sockets[0].argCount).toBe(2);
+
+    const PlainSocket = fakeWebSocket({ delay: 20, ok: true });
+    await settle(probeHost(target, { WebSocketImpl: PlainSocket, now, timeoutMs: 3000 }), 100);
+    expect(PlainSocket.sockets[0].argCount).toBe(1);
   });
 });
 

@@ -8,6 +8,7 @@
 export const REGISTRY_URL = "registry/registry.json";
 
 const PLANES = new Set(["web", "auth", "api", "data", "realtime"]);
+const PROTOCOLS = new Set(["https", "ws", "stun"]);
 const ROLES = new Set(["primary", "cdn", "api"]);
 
 /**
@@ -64,11 +65,31 @@ export function registryProblems(data) {
     if (!s.icon || !isText(s.icon.source)) problems.push(`service ${id}: no icon source`);
   }
   const hostService = new Map();
+  const hostCombos = new Map();
   for (const h of data.hosts) {
     const name = h && h.host;
     if (!h || !isText(name)) { problems.push(`host without name`); continue; }
-    if (hostService.has(name)) problems.push(`host ${name}: listed twice`);
-    hostService.set(name, h.service);
+    if (h.port !== undefined && h.port !== null) {
+      if (!Number.isInteger(h.port) || h.port < 1 || h.port > 65535) problems.push(`host ${name}: bad port ${h.port}`);
+    }
+    if (h.subprotocol !== undefined && h.subprotocol !== null && !isText(h.subprotocol)) {
+      problems.push(`host ${name}: bad subprotocol`);
+    }
+    if (h.protocol !== undefined && h.protocol !== null && !PROTOCOLS.has(h.protocol)) {
+      problems.push(`host ${name}: bad protocol ${h.protocol}`);
+    }
+    const effProtocol = h.protocol || (h.plane === "realtime" ? "ws" : "https");
+    const combo = `${h.plane}|${effProtocol}|${h.port ?? ""}`;
+    if (hostService.has(name)) {
+      if (hostService.get(name) !== h.service || hostCombos.get(name).has(combo)) {
+        problems.push(`host ${name}: listed twice`);
+      } else {
+        hostCombos.get(name).add(combo);
+      }
+    } else {
+      hostService.set(name, h.service);
+      hostCombos.set(name, new Set([combo]));
+    }
     if (!services.has(h.service)) problems.push(`host ${name}: unknown service ${h.service}`);
     if (!PLANES.has(h.plane)) problems.push(`host ${name}: bad plane ${h.plane}`);
     if (!ROLES.has(h.role)) problems.push(`host ${name}: bad role ${h.role}`);

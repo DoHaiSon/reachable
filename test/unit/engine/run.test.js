@@ -124,10 +124,17 @@ function expectNoFalseBlock(services, failed) {
 
 describe("targets and plan", () => {
   it("probes realtime as wss and everything else as https", () => {
-    const rows = [{ host: "a.example", plane: "web" }, { host: "b.example", plane: "realtime", path: "/ws" }];
+    const rows = [
+      { host: "a.example", plane: "web" },
+      { host: "b.example", plane: "realtime", path: "/ws" },
+      { host: "c.example", plane: "realtime", path: "/apiws", port: 9443, subprotocol: "binary" },
+      { host: "stun.example", plane: "realtime", protocol: "stun", port: 3478 },
+    ];
     expect(targetsOf(rows)).toEqual([
       { host: "a.example", plane: "web", type: "https" },
       { host: "b.example", plane: "realtime", type: "ws", path: "/ws" },
+      { host: "c.example", plane: "realtime", type: "ws", path: "/apiws", port: 9443, subprotocol: "binary" },
+      { host: "stun.example", plane: "realtime", type: "stun", port: 3478 },
     ]);
   });
 
@@ -560,5 +567,49 @@ describe("simulated networks", () => {
     const fb = events.find((e) => e.type === "service" && e.service === "fb");
     expect(fb.planes[0].hint).toBe("client_blocked");
     expect(fb.verdict).toEqual({ verdict: "unknown", reason: "client_blocked", excluded: true, confidence: "low" });
+  });
+
+  it("probes per-service stun targets via probeUdp and skips them when WebRTC is unavailable", async () => {
+    const miniRegistry = {
+      categories: [{ id: "remote", order: 0 }],
+      services: [{ id: "parsec", name: "Parsec", category: "remote", owner: "parsec", popularity_rank: 1 }],
+      hosts: [
+        { host: "parsec.example", service: "parsec", plane: "web", role: "primary", sample_ok: true, path: null },
+        { host: "stun.parsec.example", service: "parsec", plane: "realtime", role: "primary", sample_ok: true, path: null, protocol: "stun", port: 3478 },
+      ],
+      capabilities: [],
+    };
+    const fetchImpl = network(() => "ok");
+    const Peer = fakePeerConnection({
+      "stun:stun.l.google.com:19302": { srflxAt: 5 },
+      "stun:stun.cloudflare.com:3478": { srflxAt: 5 },
+      "stun:stun.parsec.example:3478": { srflxAt: 5 },
+    });
+    const engine = createEngine({
+      registry: miniRegistry,
+      ctx: { fetchImpl, WebSocketImpl: null, RTCPeerConnectionImpl: Peer, sleep: () => Promise.resolve() },
+      timeoutMs: 100,
+    });
+    const events = [];
+    await engine.start({ mode: "full", categories: ["remote"], hosts: [] }, (e) => events.push(e)).done;
+    const svc = events.find((e) => e.type === "service" && e.service === "parsec");
+    expect(svc.planes.find((p) => p.type === "stun")).toMatchObject({
+      host: "stun.parsec.example",
+      plane: "realtime",
+      type: "stun",
+      outcome: "ok",
+    });
+    expect(svc.verdict.verdict).toBe("ok");
+
+    const noRtcEngine = createEngine({
+      registry: miniRegistry,
+      ctx: { fetchImpl: network(() => "ok"), WebSocketImpl: null, RTCPeerConnectionImpl: null, sleep: () => Promise.resolve() },
+      timeoutMs: 100,
+    });
+    const noRtcEvents = [];
+    await noRtcEngine.start({ mode: "full", categories: ["remote"], hosts: [] }, (e) => noRtcEvents.push(e)).done;
+    const noRtcSvc = noRtcEvents.find((e) => e.type === "service" && e.service === "parsec");
+    expect(noRtcSvc.planes.every((p) => p.type !== "stun")).toBe(true);
+    expect(noRtcSvc.verdict.verdict).toBe("ok");
   });
 });
