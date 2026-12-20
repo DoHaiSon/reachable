@@ -9,7 +9,7 @@
  */
 import { bind, onLangChange, t } from "../i18n/index.js";
 import {
-  LABEL_LOOK, VERDICT_LOOK, applyEvent, band, cardLabel, countryFlag, createResults, deserializeResults,
+  LABEL_LOOK, VERDICT_LOOK, applyEvent, band, categoryMetrics, countryFlag, createResults, deserializeResults,
   formatLocation, hasClientBlocked, monogram, serializeResults, servicesOf, sortPlanes, summarize, summaryKey,
 } from "./view.js";
 
@@ -828,26 +828,25 @@ export function mountApp(doc, section, { engine, demo = false, categories = unde
       card.addEventListener("click", () => openCategory(id, card));
       grid.append(el(doc, "li", "cat-cell", card));
     }
-    const label = cardLabel(state);
+    const metrics = categoryMetrics(results, id);
+    const label = metrics.label;
     const look = LABEL_LOOK[label];
     card.dataset.tone = look.tone;
     card.dataset.label = label;
     const key = label === "waiting" || label === "checking" ? "card." + label : "label." + label;
     card.querySelector(".badge-slot").replaceChildren(badge(doc, look, key));
-    const pos = band(state);
+    const pos = band(state, metrics);
     const track = card.querySelector(".band");
     track.style.setProperty("--lo", pos.lo + "%");
     track.style.setProperty("--hi", pos.hi + "%");
     track.style.setProperty("--mark", (pos.mark ?? 0) + "%");
     track.dataset.mark = pos.mark === null ? "none" : "show";
-    bind(track, "band.label", { lo: pos.lo, hi: pos.hi }, "aria-label");
+    if (metrics.total > 0) bind(track, "band.connected", { pct: metrics.pct }, "aria-label");
+    else bind(track, "band.label", { lo: pos.lo, hi: pos.hi }, "aria-label");
     const countLine = card.querySelector(".cat-count");
-    if (state && state.n > 0) bind(countLine, "card.count", { k: state.k, n: state.n });
+    if (metrics.total > 0) bind(countLine, "card.connected", { ok: metrics.ok, total: metrics.total });
     else countLine.textContent = "";
-    const few = state?.confidence === "low" && (label === "mostly_blocked" || label === "mostly_open");
-    let fewNote = card.querySelector(".cat-few");
-    if (few && !fewNote) card.append(fewNote = bind(el(doc, "span", "cat-few note"), "card.few"));
-    if (!few && fewNote) fewNote.remove();
+    card.querySelector(".cat-few")?.remove();
   }
 
   /**
@@ -903,9 +902,10 @@ export function mountApp(doc, section, { engine, demo = false, categories = unde
     panel.catIcon.hidden = false;
     bind(panel.title, "cat." + id);
     const state = results?.categories.get(id) || null;
-    const label = cardLabel(state);
+    const metrics = categoryMetrics(results, id);
+    const label = metrics.label;
     const head = el(doc, "div", "panel-sub", badge(doc, LABEL_LOOK[label], label === "waiting" || label === "checking" ? "card." + label : "label." + label));
-    if (state && state.n > 0) head.append(bind(el(doc, "span", "cat-count"), "card.count", { k: state.k, n: state.n }));
+    if (metrics.total > 0) head.append(bind(el(doc, "span", "cat-count"), "card.connected", { ok: metrics.ok, total: metrics.total }));
     if (state?.confidence === "low" && state.done) head.append(bind(el(doc, "span", "note"), "card.few"));
     const services = servicesOf(registry, id);
     const list = el(doc, "ul", "tiles", ...services.map(tile));
@@ -985,6 +985,7 @@ export function mountApp(doc, section, { engine, demo = false, categories = unde
       updateTransport();
     }
     if (change.kind === "category") updateCard(change.id);
+    if (change.kind === "service" && results.categories.has(change.category)) updateCard(change.category);
     if (change.kind === "service" && panelView && panel.dialog.open) {
       if (panelView.type === "category" && panelView.id === change.category) {
         const old = panel.body.querySelector(`.tile[data-service="${change.id}"]`);

@@ -147,7 +147,7 @@ test("all open: every category mostly open, IP info and local icons load", async
   await expect(page.locator(".ip-bar")).toContainText("AS64496");
   await expect(page.locator(".ip-ping-val")).toHaveText(/^\d+ ms$/);
   await expect(page.locator(".summary-line")).toHaveText(/^All \d+ checked services are reachable$/);
-  for (const id of CATS) await expect(label(page, id)).toHaveAttribute("data-label", "mostly_open");
+  for (const id of CATS) await expect(label(page, id)).toHaveAttribute("data-label", "all_connected");
   // Verify bundled local icons render without broken images.
   await page.locator('.cat-card[data-cat="games"]').click();
   const panel = page.locator("dialog.panel");
@@ -168,8 +168,8 @@ test("games blocked and public DNS blocked: only games mostly blocked", async ({
   await runFull(page);
   await expect(page.locator(".summary-line")).toHaveText(/^\d+ of \d+ services reachable, \d+ blocked$/);
   await expect(label(page, "games")).toHaveAttribute("data-label", "mostly_blocked");
-  await expect(label(page, "dev")).toHaveAttribute("data-label", "mostly_open");
-  await expect(label(page, "search")).toHaveAttribute("data-label", "mostly_open");
+  await expect(label(page, "dev")).toHaveAttribute("data-label", "all_connected");
+  await expect(label(page, "search")).toHaveAttribute("data-label", "all_connected");
   for (const id of CATS) await expectNoFalseBlock(page, id, failed);
 });
 
@@ -178,7 +178,7 @@ test("silent drop: games hang until the probe timeout", async ({ page }) => {
   const failed = await simulate(page, (host) => (games.has(host) ? "hang" : "ok"));
   await runFull(page, "probe-timeout=400");
   await expect(label(page, "games")).toHaveAttribute("data-label", "mostly_blocked");
-  await expect(label(page, "dev")).toHaveAttribute("data-label", "mostly_open");
+  await expect(label(page, "dev")).toHaveAttribute("data-label", "all_connected");
   for (const id of CATS) await expectNoFalseBlock(page, id, failed);
 });
 

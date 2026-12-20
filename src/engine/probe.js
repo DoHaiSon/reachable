@@ -24,8 +24,8 @@ export const FALLBACK_PATHS = ["/robots.txt", "/"];
 const RESOURCE_BUFFER_SAFE_LIMIT = 1500;
 export const STUN_SERVERS = ["stun:stun.l.google.com:19302", "stun:stun.cloudflare.com:3478"];
 export const ALT_PORT_URLS = [
-  "https://www.cloudflare.com:8443/favicon.ico",
   "https://www.cloudflare.com:2053/favicon.ico",
+  "https://www.cloudflare.com:2096/favicon.ico",
 ];
 export const WS_BASELINE_URLS = ["wss://echo.websocket.org/"];
 
@@ -692,7 +692,7 @@ function altPortFallbacks(urls) {
  *
  * Returns
  * -------
- * A promise of a ProbeResult with host "ports:8443,2053", plane "realtime",
+ * A promise of a ProbeResult with host "ports:2053,2096", plane "realtime",
  * type "alt_ports", outcome ("ok", "fail" or "timeout"), t_ms, attempt (1, or
  * 2 when falling back from /favicon.ico to /robots.txt), started_at, hint and
  * ports (list of {url, port, outcome, t_ms}). outcome is "ok" as soon as one
@@ -727,7 +727,7 @@ export async function probeAltPorts(ctx = {}) {
     return { url: entry.url, port, outcome: entry.outcome, t_ms: entry.t_ms };
   });
   return {
-    host: "ports:8443,2053",
+    host: "ports:2053,2096",
     plane: "realtime",
     type: "alt_ports",
     outcome: res.outcome,
