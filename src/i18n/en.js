@@ -99,6 +99,7 @@ export default {
   "reason.service_down": "The service seems down everywhere",
   "reason.domain_gone": "The domain no longer exists",
   "reason.domain_not_found": "The domain was not found",
+  "reason.client_blocked": "Blocked by your browser or ad-blocker, not your network",
   "reason.all_steps_ok": "Every step worked",
   "reason.unmeasured_steps": "Some steps can't be measured from a browser",
   "reason.steps_unknown": "Not enough steps answered to tell",

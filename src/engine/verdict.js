@@ -6,7 +6,9 @@
  * says whether a name exists publicly. The browser never sees the local DNS
  * answer, so no verdict claims local DNS tampering (plan 8.3).
  *
- * Probe hints are low confidence timing labels and never change a verdict.
+ * Probe hints are low confidence timing labels and never change a verdict,
+ * except ``client_blocked`` which marks browser-blocked probes so they are
+ * not misreported as network blocks.
  */
 
 /** Snapshots older than this many days are treated as unknown (plan 8.2). */
@@ -25,6 +27,7 @@ export const REASONS = [
   "service_down",
   "domain_gone",
   "domain_not_found",
+  "client_blocked",
 ];
 
 /**
@@ -184,13 +187,18 @@ export function serviceVerdict(input) {
   }
 
   const authFailed = browser.byPlane.auth === "fail";
+  const allProbes = Object.values(planes || {}).flat().filter(Boolean);
+  const failingProbes = allProbes.filter((result) => result.outcome !== "ok");
+  const allClientBlocked = failingProbes.length > 0 && failingProbes.every((result) => result.hint === "client_blocked");
 
   if (browser.outcome === "partial") {
+    if (allClientBlocked) return makeVerdict("likely_ok", "client_blocked", "low", false);
     if (geoRestricted && authFailed) return makeVerdict("partial", "geo_ip_blocked", "high");
     return makeVerdict("partial", "some_planes_fail", runner === "ok" ? "high" : "low");
   }
 
   // Every measured plane failed.
+  if (allClientBlocked) return makeVerdict("unknown", "client_blocked", "low", true);
   if (runner === "fail") {
     if (doh === "nxdomain") return makeVerdict("unknown", "domain_gone", "high", true);
     return makeVerdict("unknown", "service_down", doh === "ok" ? "high" : "low", true);
