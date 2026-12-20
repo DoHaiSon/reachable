@@ -185,6 +185,19 @@ describe("verdictOf", () => {
     expect(asked).toBe(1);
     expect(gone).toMatchObject({ verdict: "unknown", excluded: true });
   });
+
+  it("skips public DNS when every probe is client_blocked", async () => {
+    let asked = 0;
+    const count = async () => { asked += 1; return { status: "ok", answers: ["192.0.2.1"], source: "x" }; };
+    const blocked = await verdictOf(
+      { id: "a" },
+      [{ host: "a.example", plane: "web", outcome: "fail", hint: "client_blocked" }],
+      undefined,
+      count,
+    );
+    expect(asked).toBe(0);
+    expect(blocked).toEqual({ verdict: "unknown", reason: "client_blocked", excluded: true, confidence: "low" });
+  });
 });
 
 describe("simulated networks", () => {
@@ -277,5 +290,27 @@ describe("simulated networks", () => {
     await handle.done;
     expect(events.at(-1)).toEqual({ type: "end", stopped: true, offline: false });
     expect(events.filter((e) => e.type === "end")).toHaveLength(1);
+  });
+
+  it("emits baseline event with intercepted flag and raises ResourceTiming buffer size", async () => {
+    const perf = globalThis.performance;
+    const original = perf?.setResourceTimingBufferSize;
+    let bufferSize = null;
+    if (perf) perf.setResourceTimingBufferSize = (size) => { bufferSize = size; };
+    try {
+      const honest = await runEngine((host) => (host.endsWith(".invalid") ? "fail" : "ok"), { categories: ["search"] });
+      const honestBase = honest.events.find((e) => e.type === "baseline");
+      expect(honestBase).toMatchObject({ type: "baseline", intercepted: false });
+      expect(Number.isFinite(honestBase.r0)).toBe(true);
+      if (perf) expect(bufferSize).toBe(2000);
+
+      const portal = await runEngine(() => "ok", { categories: ["search"] });
+      expect(portal.events.find((e) => e.type === "baseline")).toMatchObject({ type: "baseline", intercepted: true });
+    } finally {
+      if (perf) {
+        if (original === undefined) delete perf.setResourceTimingBufferSize;
+        else perf.setResourceTimingBufferSize = original;
+      }
+    }
   });
 });

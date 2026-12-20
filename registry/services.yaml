@@ -128,7 +128,7 @@ services:
   - {id: taobao, name: Taobao, category: shopping, owner: alibaba, popularity_rank: 4, homepage: "https://www.taobao.com/",
      hosts: [{host: www.taobao.com, plane: web, sample_ok: true}]}
   - {id: ebay, name: eBay, category: shopping, popularity_rank: 5, homepage: "https://www.ebay.com/",
-     hosts: [{host: www.ebay.com, plane: web, sample_ok: true}, {host: ir.ebaystatic.com, plane: data, sample_ok: true}]}
+     hosts: [{host: www.ebay.com, plane: web, sample_ok: true}, {host: ir.ebaystatic.com, plane: data, path: /robots.txt, sample_ok: true}]}
   - {id: alibaba, name: Alibaba, category: shopping, owner: alibaba, popularity_rank: 6, homepage: "https://www.alibaba.com/",
      hosts: [{host: www.alibaba.com, plane: web, sample_ok: true}]}
   - {id: shein, name: SHEIN, category: shopping, popularity_rank: 7, homepage: "https://www.shein.com/",

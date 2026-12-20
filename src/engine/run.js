@@ -11,6 +11,7 @@
  * unknown. Public DNS is asked only when every plane of a service failed.
  *
  * Events given to the listener:
+ *   {type: "baseline", r0, intercepted}
  *   {type: "service", service, category, planes: [ProbeResult], verdict: Verdict}
  *   {type: "category", state: CategoryState}
  *   {type: "end", stopped, offline}
@@ -125,8 +126,9 @@ export async function verdictOf(service, results, capability, lookup) {
   }
   const planes = {};
   for (const result of results) (planes[result.plane] ||= []).push(result);
+  const allClientBlocked = results.length > 0 && results.every((r) => r.outcome !== "ok" && r.hint === "client_blocked");
   let d = null;
-  if (results.length && browserOutcome(planes).outcome === "fail") d = await lookup(results[0].host);
+  if (results.length && !allClientBlocked && browserOutcome(planes).outcome === "fail") d = await lookup(results[0].host);
   return serviceVerdict({ planes, r: null, d, snapshotAgeDays: null, geoRestricted });
 }
 
@@ -218,12 +220,16 @@ export function createEngine({ registry, ctx = {}, controls = DEFAULT_CONTROLS, 
       const split = ({ planes, ...verdict }) => ({ planes, verdict });
 
       const main = async () => {
-        const baseline = await measureBaseline(controls, probeCtx);
+        try {
+          globalThis.performance?.setResourceTimingBufferSize?.(2000);
+        } catch { /* ignore when unavailable or restricted */ }
+        const baseline = await measureBaseline(controls, { ...probeCtx, canary: true });
         if (stopped) return;
         if (baseline.status !== "ok") {
           end(true);
           return;
         }
+        listener({ type: "baseline", r0: baseline.r0, intercepted: Boolean(baseline.intercepted) });
         const timeout = Number.isFinite(timeoutMs) ? timeoutMs : baseline.timeout_ms;
 
         const custom = Promise.all(plan.hosts.map(async (host) => {

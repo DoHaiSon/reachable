@@ -19,9 +19,9 @@ import { CLIENT_BLOCK_MS, RETRY_DELAY_MS, hintFor, timeoutFor } from "./timing.j
 
 export const DEFAULT_PATH = "/favicon.ico";
 export const FALLBACK_PATHS = ["/robots.txt", "/"];
-// Default browser PerformanceResourceTiming buffer holds 250 entries; below
-// this limit a missing entry means the request did not finish normally.
-const RESOURCE_BUFFER_SAFE_LIMIT = 200;
+// run.js raises the browser PerformanceResourceTiming buffer to 2000 entries;
+// below this limit a missing entry means the request did not finish normally.
+const RESOURCE_BUFFER_SAFE_LIMIT = 1500;
 export const STUN_SERVERS = ["stun:stun.l.google.com:19302", "stun:stun.cloudflare.com:3478"];
 
 /**

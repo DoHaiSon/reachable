@@ -163,3 +163,37 @@ describe("DoH combination", () => {
     expect(dohOutcome(d)).toBe(expected);
   });
 });
+
+describe("client_blocked verdicts", () => {
+  const cb = (host, plane = "web") => ({ ...probe(host, "fail", plane), hint: "client_blocked" });
+
+  it("returns unknown and excluded when every probe is client_blocked", () => {
+    const planes = { web: [cb("www.facebook.com")], data: [cb("static.xx.fbcdn.net", "data")] };
+    expect(serviceVerdict({ planes, r: R_OK, d: D_OK, snapshotAgeDays: 0 }))
+      .toEqual({ verdict: "unknown", reason: "client_blocked", excluded: true, confidence: "low" });
+    expect(serviceVerdict({ planes, r: R_FAIL, d: D_NX, snapshotAgeDays: 0, geoRestricted: "VN" }))
+      .toEqual({ verdict: "unknown", reason: "client_blocked", excluded: true, confidence: "low" });
+  });
+
+  it("returns likely_ok when partial and every failing probe is client_blocked", () => {
+    const planes = { web: [cb("www.facebook.com")], data: [probe("static.xx.fbcdn.net", "ok", "data")] };
+    expect(serviceVerdict({ planes, r: R_OK, d: D_OK, snapshotAgeDays: 0 }))
+      .toEqual({ verdict: "likely_ok", reason: "client_blocked", excluded: false, confidence: "low" });
+    const geoPlanes = { web: [probe("vneid.gov.vn", "ok")], auth: [cb("sso.dancuquocgia.gov.vn", "auth")] };
+    expect(serviceVerdict({ planes: geoPlanes, geoRestricted: "VN" }))
+      .toEqual({ verdict: "likely_ok", reason: "client_blocked", excluded: false, confidence: "low" });
+  });
+
+  it("keeps network verdicts when any failing probe is not client_blocked", () => {
+    const allFailMixed = { web: [cb("a.example")], data: [{ ...probe("b.example", "fail", "data"), hint: "fast_fail" }] };
+    expect(serviceVerdict({ planes: allFailMixed, r: R_OK, d: D_OK, snapshotAgeDays: 0 }))
+      .toEqual({ verdict: "blocked", reason: "blocked_here", excluded: false, confidence: "high" });
+    const partialMixed = {
+      web: [probe("a.example", "ok")],
+      api: [cb("b.example", "api")],
+      data: [{ ...probe("c.example", "timeout", "data"), hint: "silent_drop" }],
+    };
+    expect(serviceVerdict({ planes: partialMixed, r: R_OK, d: D_OK, snapshotAgeDays: 0 }))
+      .toEqual({ verdict: "partial", reason: "some_planes_fail", excluded: false, confidence: "high" });
+  });
+});

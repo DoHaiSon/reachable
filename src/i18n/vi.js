@@ -99,6 +99,7 @@ export default {
   "reason.service_down": "Dịch vụ có vẻ đang lỗi ở mọi nơi",
   "reason.domain_gone": "Tên miền không còn tồn tại",
   "reason.domain_not_found": "Không tìm thấy tên miền",
+  "reason.client_blocked": "Bị chặn bởi trình duyệt hoặc tiện ích chặn quảng cáo, không phải do mạng",
   "reason.all_steps_ok": "Mọi bước đều thành công",
   "reason.unmeasured_steps": "Một số bước không đo được từ trình duyệt",
   "reason.steps_unknown": "Chưa đủ bước trả lời để kết luận",

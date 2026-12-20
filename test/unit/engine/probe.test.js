@@ -120,12 +120,27 @@ describe("probeHost over https", () => {
     }), 100);
     expect(zeroDur).toMatchObject({ outcome: "fail", attempt: 1, hint: "client_blocked" });
 
-    const fullBuffer = await settle(probeHost(web, {
+    const underLimit = await settle(probeHost(web, {
       fetchImpl, now, timeoutMs: 3000, retry: false,
       getResourceEntries: () => [],
       getResourceCount: () => 250,
     }), 100);
+    expect(underLimit).toMatchObject({ outcome: "fail", attempt: 1, hint: "client_blocked" });
+
+    const fullBuffer = await settle(probeHost(web, {
+      fetchImpl, now, timeoutMs: 3000, retry: false,
+      getResourceEntries: () => [],
+      getResourceCount: () => 1500,
+    }), 100);
     expect(fullBuffer).toMatchObject({ outcome: "fail", attempt: 1, hint: "fast_fail" });
+
+    const midFetch = fakeFetch([{ delay: 35, ok: false }]);
+    const midBlocked = await settle(probeHost(web, {
+      fetchImpl: midFetch, now, timeoutMs: 3000, retry: false,
+      getResourceEntries: () => [],
+      getResourceCount: () => 10,
+    }), 100);
+    expect(midBlocked).toMatchObject({ outcome: "fail", attempt: 1, hint: "client_blocked" });
 
     let netCalls = 0;
     const netFail = await settle(probeHost(web, {
@@ -137,7 +152,7 @@ describe("probeHost over https", () => {
   });
 
   it("ignores slow failures and existing entries when checking client_blocked", async () => {
-    const slowFetch = fakeFetch([{ delay: 20, ok: false }]);
+    const slowFetch = fakeFetch([{ delay: 60, ok: false }]);
     const slow = await settle(probeHost(web, {
       fetchImpl: slowFetch, now, timeoutMs: 3000, retry: false,
       getResourceEntries: () => [],

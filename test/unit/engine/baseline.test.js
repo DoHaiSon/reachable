@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { DEFAULT_CONTROLS, measureBaseline, median } from "../../../src/engine/baseline.js";
+import { DEFAULT_CANARY, DEFAULT_CONTROLS, measureBaseline, median } from "../../../src/engine/baseline.js";
 import { fakeFetch } from "./probe-fakes.js";
 
 const now = () => Date.now();
@@ -75,5 +75,45 @@ describe("measureBaseline", () => {
   it("needs four different hosts", async () => {
     const twice = [DEFAULT_CONTROLS[0], DEFAULT_CONTROLS[0], DEFAULT_CONTROLS[1], DEFAULT_CONTROLS[2]];
     await expect(measureBaseline(twice, { fetchImpl: fakeFetch([{ delay: 1, ok: true }]) })).rejects.toThrow(RangeError);
+  });
+
+  it("checks the .invalid canary when enabled and marks honest networks unintercepted", async () => {
+    const fetchImpl = fakeFetch((url) => (
+      new URL(url).hostname === DEFAULT_CANARY.host ? { delay: 10, ok: false } : { delay: 50, ok: true }
+    ));
+    const run = measureBaseline(DEFAULT_CONTROLS, { fetchImpl, now, canary: true });
+    await vi.advanceTimersByTimeAsync(1000);
+    const result = await run;
+    expect(result).toMatchObject({ status: "ok", r0: 50, intercepted: false });
+    expect(fetchImpl.calls.some((c) => new URL(c.url).hostname === DEFAULT_CANARY.host)).toBe(true);
+  });
+
+  it("flags intercepted when the canary unexpectedly responds ok", async () => {
+    const fetchImpl = fakeFetch([{ delay: 30, ok: true }]);
+    const run = measureBaseline(DEFAULT_CONTROLS, { fetchImpl, now, canary: true });
+    await vi.advanceTimersByTimeAsync(1000);
+    const result = await run;
+    expect(result).toMatchObject({ status: "ok", r0: 30, intercepted: true });
+  });
+
+  it("skips the canary when all controls fail offline", async () => {
+    const fetchImpl = fakeFetch([{ delay: 5, ok: false }]);
+    const run = measureBaseline(DEFAULT_CONTROLS, { fetchImpl, now, canary: true });
+    await vi.advanceTimersByTimeAsync(100);
+    const result = await run;
+    expect(result).toMatchObject({ status: "offline", intercepted: false });
+    expect(fetchImpl.calls).toHaveLength(4);
+  });
+
+  it("supports a custom canaryTarget and bounds slow canary waits", async () => {
+    const custom = { host: "canary.invalid", plane: "web", type: "https", path: "/" };
+    const fetchImpl = fakeFetch((url) => (
+      new URL(url).hostname === custom.host ? { delay: Infinity } : { delay: 40, ok: true }
+    ));
+    const run = measureBaseline(DEFAULT_CONTROLS, { fetchImpl, now, canary: true, canaryTarget: custom });
+    await vi.advanceTimersByTimeAsync(3100);
+    const result = await run;
+    expect(result).toMatchObject({ status: "ok", intercepted: false });
+    expect(fetchImpl.calls.some((c) => new URL(c.url).hostname === custom.host)).toBe(true);
   });
 });

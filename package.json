@@ -19,7 +19,8 @@
     "build": "vite build",
     "preview": "vite preview",
     "test": "vitest run",
-    "test:e2e": "playwright test"
+    "test:e2e": "playwright test",
+    "verify:live": "node tools/verify_live.mjs"
   },
   "devDependencies": {
     "@playwright/test": "1.66.0",

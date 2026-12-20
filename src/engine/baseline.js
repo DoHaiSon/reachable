@@ -20,6 +20,16 @@ export const DEFAULT_CONTROLS = [
 
 export const MIN_CONTROLS = 4;
 
+/** Reserved .invalid host that must fail DNS on any honest network (RFC 6761). */
+export const DEFAULT_CANARY = {
+  host: "nonexistent.reachable-check.invalid",
+  plane: "web",
+  type: "https",
+  path: "/",
+};
+
+export const CANARY_TIMEOUT_MS = 3000;
+
 /**
  * Median of a list of numbers.
  *
@@ -50,14 +60,17 @@ export function median(values) {
  *     default. Repeated hosts are dropped so every probe is cold.
  * ctx
  *     Probe context (see engineContext in probe.js). timeoutMs defaults to the
- *     12 s upper bound because R0 is not known yet.
+ *     12 s upper bound because R0 is not known yet. Set ``canary: true`` to
+ *     probe DEFAULT_CANARY (or ``canaryTarget``) after controls pass to detect
+ *     captive portals or proxies that answer every host.
  *
  * Returns
  * -------
- * A promise of {status, r0, timeout_ms, samples}. status is "ok" with r0 the
- * median of passing probes and timeout_ms from timeoutFor(r0), or "offline"
- * with r0 and timeout_ms null when every control failed. samples holds the
- * ProbeResult of each control. Rejects with a RangeError for fewer than four
+ * A promise of {status, r0, timeout_ms, samples, intercepted}. status is "ok"
+ * with r0 the median of passing probes and timeout_ms from timeoutFor(r0), or
+ * "offline" with r0 and timeout_ms null when every control failed. samples
+ * holds the ProbeResult of each control. intercepted is true when the canary
+ * unexpectedly answered "ok". Rejects with a RangeError for fewer than four
  * different hosts and with an AbortError when the run's signal fires.
  */
 export async function measureBaseline(controls = DEFAULT_CONTROLS, ctx = {}) {
@@ -77,7 +90,15 @@ export async function measureBaseline(controls = DEFAULT_CONTROLS, ctx = {}) {
   };
   const samples = await Promise.all(unique.map((target) => probeHost(target, probeCtx)));
   const times = samples.filter((s) => s.outcome === "ok").map((s) => s.t_ms);
-  if (!times.length) return { status: "offline", r0: null, timeout_ms: null, samples };
+  if (!times.length) return { status: "offline", r0: null, timeout_ms: null, samples, intercepted: false };
   const r0 = median(times);
-  return { status: "ok", r0, timeout_ms: timeoutFor(r0), samples };
+  const timeout_ms = timeoutFor(r0);
+  let intercepted = false;
+  if (ctx.canary === true) {
+    const canaryTarget = ctx.canaryTarget || DEFAULT_CANARY;
+    const canaryTimeout = Math.min(probeCtx.timeoutMs, timeout_ms, CANARY_TIMEOUT_MS);
+    const canaryResult = await probeHost(canaryTarget, { ...probeCtx, timeoutMs: canaryTimeout, retry: false });
+    intercepted = canaryResult.outcome === "ok";
+  }
+  return { status: "ok", r0, timeout_ms, samples, intercepted };
 }

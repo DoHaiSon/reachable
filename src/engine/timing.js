@@ -12,7 +12,7 @@ export const MIN_TIMEOUT_MS = 3000;
 export const MAX_TIMEOUT_MS = 12000;
 export const TIMEOUT_FACTOR = 6;
 export const DNS_SILENT_MS = 8000;
-export const CLIENT_BLOCK_MS = 15;
+export const CLIENT_BLOCK_MS = 50;
 export const RETRY_DELAY_MS = 300;
 
 /**

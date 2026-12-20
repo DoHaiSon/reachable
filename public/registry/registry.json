@@ -1,6 +1,6 @@
 {
  "version":1,
- "generated_at":"2026-12-20T10:37:45Z",
+ "generated_at":"2026-12-20T10:59:50Z",
  "categories":[
   {"id":"social","order":1},
   {"id":"messaging","order":2},
@@ -293,7 +293,7 @@
   {"host":"www.temu.com","service":"temu","plane":"web","role":"primary","sample_ok":true,"path":null},
   {"host":"www.taobao.com","service":"taobao","plane":"web","role":"primary","sample_ok":true,"path":null},
   {"host":"www.ebay.com","service":"ebay","plane":"web","role":"primary","sample_ok":true,"path":null},
-  {"host":"ir.ebaystatic.com","service":"ebay","plane":"data","role":"cdn","sample_ok":true,"path":null},
+  {"host":"ir.ebaystatic.com","service":"ebay","plane":"data","role":"cdn","sample_ok":true,"path":"/robots.txt"},
   {"host":"www.alibaba.com","service":"alibaba","plane":"web","role":"primary","sample_ok":true,"path":null},
   {"host":"www.shein.com","service":"shein","plane":"web","role":"primary","sample_ok":true,"path":null},
   {"host":"www.aliexpress.com","service":"aliexpress","plane":"web","role":"primary","sample_ok":true,"path":null},
